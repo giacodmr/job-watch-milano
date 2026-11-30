@@ -1,0 +1,102 @@
+{
+  "action": "select",
+  "artifact_name": "job-watch-packet-46537334181-1",
+  "batch": "jw1",
+  "created_at": "2026-11-30T23:31:41Z",
+  "fetch_errors": {
+    "Banca Sella::JR-002487": "HTTP 429",
+    "Mastercard::R-286677": "HTTP 429",
+    "Mastercard::R-288209": "HTTP 429",
+    "Moneyfarm::EAF8239980": "official page does not expose a matching job description"
+  },
+  "fingerprints": {
+    "American Express::26014320": "19826d67defcfaaa",
+    "American Express::26017053": "69c1e24c40a8213f",
+    "Banca Ifis::282383531": "7ecff1aac9df9e9c",
+    "Banca Sella::JR-002487": "419fa877afb415c9",
+    "Intesa Sanpaolo::1461755033": "9c563a834fe63da8",
+    "Mastercard::R-286677": "3c025b31204d3551",
+    "Mastercard::R-288209": "9b0db17afa52e7c0",
+    "Moneyfarm::EAF8239980": "52de3f8e5e7315fc",
+    "Scalapay::5049746101": "c45c8e7105168c6c",
+    "UniCredit::92349": "68cef33a227e9e0a"
+  },
+  "job_keys": [
+    "Mastercard::R-288209",
+    "Mastercard::R-286677",
+    "Intesa Sanpaolo::1461755033",
+    "UniCredit::92349",
+    "American Express::26017053",
+    "American Express::26014320",
+    "Banca Sella::JR-002487",
+    "Moneyfarm::EAF8239980",
+    "Scalapay::5049746101",
+    "Banca Ifis::282383531"
+  ],
+  "packet_sha256": "c2adbe0d30fa786aea9f4b2c4987e54e5bafe0a6afb025fdcd5b27649dc7c736",
+  "ready_count": 6,
+  "record_count": 10,
+  "request_id": "manual-20261201-0030-jw1-select10",
+  "request_sha256": "b71231a15d2f184a7895a5c3eaad3f2791a47068db595964620a4ee3cabc4819",
+  "select_run_attempt": 1,
+  "select_run_id": 46537334181,
+  "snapshot": {
+    "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16",
+    "current_jobs_jw1.json": "aadba4d4857fc922b0ddf55c13f6238194eeeeb33ec4dd80c5f5220c2123be7a",
+    "job_memory_jw1.json": "496b1a29aab6425e3259077ab35cb597824df1b25969a6d826ef087dbe1f9f75",
+    "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38",
+    "job_watch_rules.json": "986b0d0ce124cbe7bbe4f12a2c844262be0da49826c204d15cfcbb1b3c96c945"
+  },
+  "source_snapshot": {
+    "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16",
+    "current_jobs_jw1.json": "aadba4d4857fc922b0ddf55c13f6238194eeeeb33ec4dd80c5f5220c2123be7a",
+    "job_memory_jw1.json": "44f8a0b4af9d5715776157a898beeedf97eeb748dd2f037fb91c8c55edab6e22",
+    "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38",
+    "job_watch_rules.json": "986b0d0ce124cbe7bbe4f12a2c844262be0da49826c204d15cfcbb1b3c96c945"
+  },
+  "status": "PARTIAL",
+  "technical_retry": {
+    "Banca Sella::JR-002487": {
+      "attempts": 2,
+      "evidence": {
+        "fingerprint": "419fa877afb415c9",
+        "source_url": "https://sellagroup.wd3.myworkdayjobs.com/ID01/job/Milano-Italy/Gestore-Small-Business----Milano_JR-002487"
+      },
+      "last_failure_at": "2026-11-30T23:31:41Z",
+      "retry_from": "2026-12-02",
+      "status": "RETRY_PENDING"
+    },
+    "Mastercard::R-286677": {
+      "attempts": 2,
+      "evidence": {
+        "fingerprint": "3c025b31204d3551",
+        "source_url": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers/job/London-England-Angel-Lane/Senior-Specialist--Product-Management_R-286677"
+      },
+      "last_failure_at": "2026-11-30T23:31:41Z",
+      "retry_from": "2026-12-02",
+      "status": "RETRY_PENDING"
+    },
+    "Mastercard::R-288209": {
+      "attempts": 1,
+      "evidence": {
+        "fingerprint": "9b0db17afa52e7c0",
+        "source_url": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers/job/London-England-Angel-Lane/Lead-Information-Security-Operations-Analyst_R-288209"
+      },
+      "last_failure_at": "2026-11-30T23:31:41Z",
+      "retry_from": "2026-12-02",
+      "status": "RETRY_PENDING"
+    },
+    "Moneyfarm::EAF8239980": {
+      "attempts": 4,
+      "evidence": {
+        "fingerprint": "52de3f8e5e7315fc",
+        "source_url": "https://apply.workable.com/j/EAF8239980/apply"
+      },
+      "last_failure_at": "2026-11-30T23:31:41Z",
+      "retry_from": null,
+      "status": "JD_UNAVAILABLE"
+    }
+  },
+  "version": "2.0",
+  "artifact_id": 15434306985
+}
