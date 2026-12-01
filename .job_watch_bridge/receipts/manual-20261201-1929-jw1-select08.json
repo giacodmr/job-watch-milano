@@ -1,0 +1,76 @@
+{
+  "action": "select",
+  "artifact_name": "job-watch-packet-46715474407-1",
+  "batch": "jw1",
+  "created_at": "2026-12-01T18:30:36Z",
+  "fetch_errors": {
+    "ING Italia::REQ-10118155": "HTTP 429",
+    "ING Italia::REQ-10125412": "HTTP 429"
+  },
+  "fingerprints": {
+    "Adyen::8094027": "b0ce611527ab6bd9",
+    "American Express::26014016": "0c33872986813493",
+    "American Express::26016753": "6a5bd179a38a49ae",
+    "American Express::26016775": "0b05da4869b11644",
+    "American Express::26016895": "b5dab84515f006ba",
+    "Banca Ifis::282383727": "0a42d79dba9ffb3b",
+    "ING Italia::REQ-10118155": "a2efb58741099423",
+    "ING Italia::REQ-10125412": "bd90877509dd375e"
+  },
+  "job_keys": [
+    "ING Italia::REQ-10125412",
+    "ING Italia::REQ-10118155",
+    "Banca Ifis::282383727",
+    "Adyen::8094027",
+    "American Express::26016895",
+    "American Express::26014016",
+    "American Express::26016775",
+    "American Express::26016753"
+  ],
+  "packet_sha256": "2e4372fa394637a2dff7ed12de6a0ed5e8e39cbe4920ff49024c2281c18704f8",
+  "ready_count": 6,
+  "record_count": 8,
+  "request_id": "manual-20261201-1929-jw1-select08",
+  "request_sha256": "92f54f3da320f9a5dfaf429439b0f4a97eabc650f113777f9dc39a00cd0f8883",
+  "select_run_attempt": 1,
+  "select_run_id": 46715474407,
+  "snapshot": {
+    "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16",
+    "current_jobs_jw1.json": "2f3641c0cb0aa54efe50e10d4fab64ab587f8acd3d6b6fe513d22de6b12b3456",
+    "job_memory_jw1.json": "12d6ab6fbd06bd0d562e84d3da6e4436d830e7c3e3dcdf08bc3857bf48f2b8b5",
+    "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38",
+    "job_watch_rules.json": "986b0d0ce124cbe7bbe4f12a2c844262be0da49826c204d15cfcbb1b3c96c945"
+  },
+  "source_snapshot": {
+    "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16",
+    "current_jobs_jw1.json": "2f3641c0cb0aa54efe50e10d4fab64ab587f8acd3d6b6fe513d22de6b12b3456",
+    "job_memory_jw1.json": "6f45e865ba46265ce8f32bea501ee9ad9c99c3dd2d02a074ff399a1c7218d02d",
+    "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38",
+    "job_watch_rules.json": "986b0d0ce124cbe7bbe4f12a2c844262be0da49826c204d15cfcbb1b3c96c945"
+  },
+  "status": "PARTIAL",
+  "technical_retry": {
+    "ING Italia::REQ-10118155": {
+      "attempts": 1,
+      "evidence": {
+        "fingerprint": "a2efb58741099423",
+        "source_url": "https://ing.wd3.myworkdayjobs.com/ICSGBLCOR/job/MILAN/OPS-Engineer---Network--Maternity-Leave-_REQ-10118155"
+      },
+      "last_failure_at": "2026-12-01T18:30:36Z",
+      "retry_from": "2026-12-02",
+      "status": "RETRY_PENDING"
+    },
+    "ING Italia::REQ-10125412": {
+      "attempts": 1,
+      "evidence": {
+        "fingerprint": "bd90877509dd375e",
+        "source_url": "https://ing.wd3.myworkdayjobs.com/ICSGBLCOR/job/MILAN/Senior-Pricing-Expert_REQ-10125412"
+      },
+      "last_failure_at": "2026-12-01T18:30:36Z",
+      "retry_from": "2026-12-02",
+      "status": "RETRY_PENDING"
+    }
+  },
+  "version": "2.0",
+  "artifact_id": 15524167189
+}
