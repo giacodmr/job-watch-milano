@@ -1,0 +1,80 @@
+{
+  "action": "select",
+  "artifact_name": "job-watch-packet-46752109008-1",
+  "batch": "jw2",
+  "created_at": "2026-12-01T21:44:24Z",
+  "fetch_errors": {
+    "Amazon::10605759": "404 Client Error: Not Found for url: https://www.amazon.jobs/en/jobs/10605759/risk-manager-eu-air-energy-eap",
+    "KPMG::1357800957": "official page does not expose a matching job description"
+  },
+  "fingerprints": {
+    "Amazon::10605759": "6af4f654a715c870",
+    "Amazon::10605760": "4df86ed66d22123b",
+    "Amazon::10611116": "ff5a74eea3e1b9c3",
+    "Amazon::10612904": "1643ed9be1461386",
+    "Amazon::10614070": "c242a200865dcddf",
+    "Amazon::10615431": "934fc407db6ec7b6",
+    "KPMG::1357800957": "e4ac93599d3b7308",
+    "KPMG::1375919357": "db24c91044c3c85b",
+    "KPMG::1376242057": "0dec90ca2ca7cd87",
+    "KPMG::1378716857": "c415278dbeb8dbdb"
+  },
+  "job_keys": [
+    "KPMG::1375919357",
+    "KPMG::1376242057",
+    "KPMG::1357800957",
+    "KPMG::1378716857",
+    "Amazon::10605759",
+    "Amazon::10605760",
+    "Amazon::10611116",
+    "Amazon::10612904",
+    "Amazon::10614070",
+    "Amazon::10615431"
+  ],
+  "packet_sha256": "c2b37413aeae6e290a4a90389d9204c3c1531f66e1153031aa60e046ec3a57d3",
+  "ready_count": 8,
+  "record_count": 10,
+  "request_id": "manual-20261201-2243-jw2-select10-a",
+  "request_sha256": "f5ff9e4192f7535cef926d4c85447356e060943593ca73702c3217f5e037d1a6",
+  "select_run_attempt": 1,
+  "select_run_id": 46752109008,
+  "snapshot": {
+    "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16",
+    "current_jobs_jw2.json": "fc32801fb26575476e7de7ea6c9b0217e7637e11a78dfb268a58be610002b84a",
+    "job_memory_jw2.json": "09249e597f9cfb924b3214afd05782575803b60137e6ad8f23be0dcc3e9f2e27",
+    "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38",
+    "job_watch_rules.json": "986b0d0ce124cbe7bbe4f12a2c844262be0da49826c204d15cfcbb1b3c96c945"
+  },
+  "source_snapshot": {
+    "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16",
+    "current_jobs_jw2.json": "fc32801fb26575476e7de7ea6c9b0217e7637e11a78dfb268a58be610002b84a",
+    "job_memory_jw2.json": "5ac612a9a0d4c2974b94e846d869b066be3a8eb5c9a6c488be8128dcdd6f2a88",
+    "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38",
+    "job_watch_rules.json": "986b0d0ce124cbe7bbe4f12a2c844262be0da49826c204d15cfcbb1b3c96c945"
+  },
+  "status": "PARTIAL",
+  "technical_retry": {
+    "Amazon::10605759": {
+      "attempts": 1,
+      "evidence": {
+        "fingerprint": "6af4f654a715c870",
+        "source_url": "https://www.amazon.jobs/en/jobs/10605759/risk-manager-eu-air-energy-eap"
+      },
+      "last_failure_at": "2026-12-01T21:44:24Z",
+      "retry_from": "2026-12-02",
+      "status": "RETRY_PENDING"
+    },
+    "KPMG::1357800957": {
+      "attempts": 1,
+      "evidence": {
+        "fingerprint": "e4ac93599d3b7308",
+        "source_url": "https://careers.kpmg.it/job/Roma-Junior-Intelligent-Automation-Digital-Transformation/1357800957/"
+      },
+      "last_failure_at": "2026-12-01T21:44:24Z",
+      "retry_from": "2026-12-02",
+      "status": "RETRY_PENDING"
+    }
+  },
+  "version": "2.0",
+  "artifact_id": 15542762348
+}
