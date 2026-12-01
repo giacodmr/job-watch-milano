@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "generated_at": "2026-12-01T21:51:46Z",
+  "generated_at": "2026-12-01T22:01:21Z",
   "run_id": "fe2fc247948ac3dd36dad28f",
   "snapshot": {
     "run_id": "fe2fc247948ac3dd36dad28f",
@@ -50,6 +50,11 @@
       "remaining_work": [
         {
           "batch": "JW1",
+          "action": "COLLECT_CURRENT_DAY",
+          "reason": "Official source snapshot is not for the current Rome workday (23:00 collection boundary)"
+        },
+        {
+          "batch": "JW1",
           "action": "SEMANTIC_REVIEW",
           "count": 1,
           "reason": "Review exact current fingerprints in daily worklist"
@@ -75,7 +80,7 @@
     },
     "JW2": {
       "status": "NEEDS_REVIEW",
-      "processable_semantic_pending": 10,
+      "processable_semantic_pending": 0,
       "jd_retry_deferred": 10,
       "jd_unavailable": 1,
       "daily_complete": false,
@@ -83,10 +88,15 @@
       "gpt_run_certified": false,
       "actionable_delta_pending": 0,
       "reporting_pending": 8,
-      "historical_backlog_remaining": 21,
+      "historical_backlog_remaining": 11,
       "failed": 2,
       "not_checked": 0,
       "remaining_work": [
+        {
+          "batch": "JW2",
+          "action": "COLLECT_CURRENT_DAY",
+          "reason": "Official source snapshot is not for the current Rome workday (23:00 collection boundary)"
+        },
         {
           "batch": "JW2",
           "action": "REPORT_OPPORTUNITIES",
@@ -116,6 +126,11 @@
       "remaining_work": [
         {
           "batch": "JW3",
+          "action": "COLLECT_CURRENT_DAY",
+          "reason": "Official source snapshot is not for the current Rome workday (23:00 collection boundary)"
+        },
+        {
+          "batch": "JW3",
           "action": "AUTONOMOUS_SEARCH",
           "reason": "Search official sources; record actual query/date/source/result in activity"
         }
@@ -135,6 +150,11 @@
       "failed": 14,
       "not_checked": 0,
       "remaining_work": [
+        {
+          "batch": "JW4",
+          "action": "COLLECT_CURRENT_DAY",
+          "reason": "Official source snapshot is not for the current Rome workday (23:00 collection boundary)"
+        },
         {
           "batch": "JW4",
           "action": "REPORT_OPPORTUNITIES",
@@ -176,10 +196,10 @@
     }
   },
   "daily_actionable_remaining": 14,
-  "processable_semantic_pending": 10,
+  "processable_semantic_pending": 0,
   "jd_retry_deferred": 14,
   "jd_unavailable": 5,
-  "historical_backlog_remaining": 28,
+  "historical_backlog_remaining": 18,
   "source_failures": 24,
   "partial_sources": 119,
   "error_counts": {
@@ -1707,6 +1727,11 @@
   "remaining_work": [
     {
       "batch": "JW1",
+      "action": "COLLECT_CURRENT_DAY",
+      "reason": "Official source snapshot is not for the current Rome workday (23:00 collection boundary)"
+    },
+    {
+      "batch": "JW1",
       "action": "SEMANTIC_REVIEW",
       "count": 1,
       "reason": "Review exact current fingerprints in daily worklist"
@@ -1730,6 +1755,11 @@
     },
     {
       "batch": "JW2",
+      "action": "COLLECT_CURRENT_DAY",
+      "reason": "Official source snapshot is not for the current Rome workday (23:00 collection boundary)"
+    },
+    {
+      "batch": "JW2",
       "action": "REPORT_OPPORTUNITIES",
       "count": 8,
       "reason": "Show decided opportunities/material updates; persist surfaced fingerprints"
@@ -1741,8 +1771,18 @@
     },
     {
       "batch": "JW3",
+      "action": "COLLECT_CURRENT_DAY",
+      "reason": "Official source snapshot is not for the current Rome workday (23:00 collection boundary)"
+    },
+    {
+      "batch": "JW3",
       "action": "AUTONOMOUS_SEARCH",
       "reason": "Search official sources; record actual query/date/source/result in activity"
+    },
+    {
+      "batch": "JW4",
+      "action": "COLLECT_CURRENT_DAY",
+      "reason": "Official source snapshot is not for the current Rome workday (23:00 collection boundary)"
     },
     {
       "batch": "JW4",
