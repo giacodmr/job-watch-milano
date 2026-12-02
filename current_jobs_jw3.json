@@ -2,7 +2,7 @@
   "version": "1.8",
   "batch": "JW3",
   "batch_name": "Energy, Infrastructure & Industrial",
-  "generated_at": "2026-12-02T17:35:19Z",
+  "generated_at": "2026-12-02T17:53:15Z",
   "collector_scope": [
     "Lever",
     "Ashby",
@@ -33,16 +33,16 @@
   "summary": {
     "companies_total": 43,
     "collector_supported": 43,
-    "VERIFIED": 7,
-    "PARTIAL": 33,
+    "VERIFIED": 6,
+    "PARTIAL": 34,
     "FAILED": 3,
     "NOT_CHECKED": 0,
-    "target_jobs_open": 63,
+    "target_jobs_open": 17,
     "NEW": 0,
-    "STILL_OPEN": 63,
+    "STILL_OPEN": 17,
     "UPDATED": 0,
     "CLOSED": 0,
-    "UNKNOWN": 74
+    "UNKNOWN": 120
   },
   "companies": [
     {
@@ -76,7 +76,7 @@
       "inventory_count": null,
       "target_jobs_count": 0,
       "source_url": "https://jobs.enel.com/it_IT/careers/JobOpeningsItaly",
-      "reason": "NotCheckable: Official inventory is reachable (200, 173952 bytes) but no safe exhaustive collector is implemented yet for enterprise career portal (vendor unconfirmed); retained 0 validated observed jobs",
+      "reason": "NotCheckable: Official inventory is reachable (200, 173948 bytes) but no safe exhaustive collector is implemented yet for enterprise career portal (vendor unconfirmed); retained 0 validated observed jobs",
       "jobs": [],
       "record_errors": [],
       "collection_error": {
@@ -84,7 +84,7 @@
         "scope": "source",
         "stage": "collection",
         "code": "SOURCE_PARTIAL",
-        "message": "NotCheckable: Official inventory is reachable (200, 173952 bytes) but no safe exhaustive collector is implemented yet for enterprise career portal (vendor unconfirmed); retained 0 validated observed jobs",
+        "message": "NotCheckable: Official inventory is reachable (200, 173948 bytes) but no safe exhaustive collector is implemented yet for enterprise career portal (vendor unconfirmed); retained 0 validated observed jobs",
         "batch": "JW3",
         "company": "Enel"
       }
@@ -1545,12 +1545,12 @@
       "company": "Webuild",
       "mapping_level": "FULL",
       "ats_family": "SAP SuccessFactors / Career Site Builder (inferred from portal pattern)",
-      "coverage": "VERIFIED",
-      "collector": "successfactors_jobs2web_metadata_v15",
-      "inventory_count": 229,
-      "target_jobs_count": 46,
-      "source_url": "https://jobs.webuildgroup.com/search/",
-      "reason": null,
+      "coverage": "PARTIAL",
+      "collector": "collect_successfactors",
+      "inventory_count": null,
+      "target_jobs_count": 0,
+      "source_url": "https://jobs.webuildgroup.com/",
+      "reason": "NotCheckable: SuccessFactors public inventory request unavailable from runner: HTTPSConnectionPool(host='jobs.webuildgroup.com', port=443): Max retries exceeded with url: / (Caused by ConnectTimeoutError(<HTTPSConnection(host='jobs.webuildgroup.com', port=443) at 0x793d48553bf0>, 'Connection to jobs.webuildgroup.com timed out. (connect timeout=30)')); retained 0 validated observed jobs",
       "jobs": [
         {
           "source_id": "1462066533",
@@ -1568,7 +1568,7 @@
           "first_seen_at": "2026-12-01T10:59:46Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "045018081d652aa2",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1461684533",
@@ -1586,7 +1586,7 @@
           "first_seen_at": "2026-11-30T22:22:38Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "79e6c24477220d21",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1401990033",
@@ -1604,7 +1604,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "c7d82b763a745c1d",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1275058801",
@@ -1622,7 +1622,7 @@
           "first_seen_at": "2026-10-01T04:49:57Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "e715028f371d3382",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1275072401",
@@ -1640,7 +1640,7 @@
           "first_seen_at": "2026-10-01T04:49:57Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "881cdd3f445637e3",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1275076301",
@@ -1658,7 +1658,7 @@
           "first_seen_at": "2026-10-01T04:49:57Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "a892f55ca42e8209",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1275074601",
@@ -1676,7 +1676,7 @@
           "first_seen_at": "2026-10-01T04:49:57Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "8d4579991c4008f4",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1275061701",
@@ -1694,7 +1694,7 @@
           "first_seen_at": "2026-10-01T04:49:57Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "53b43879ca45f4e2",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1275072301",
@@ -1712,7 +1712,7 @@
           "first_seen_at": "2026-10-01T04:49:57Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "3ac367bc8c5623c8",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1275082901",
@@ -1730,7 +1730,7 @@
           "first_seen_at": "2026-10-01T04:49:57Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "0ff65b6cfd461d1e",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1275074701",
@@ -1748,7 +1748,7 @@
           "first_seen_at": "2026-10-01T04:49:57Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "b229950a36906ad2",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1275083001",
@@ -1766,7 +1766,7 @@
           "first_seen_at": "2026-10-01T04:49:57Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "49eb59526b4bbbe7",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1275061601",
@@ -1784,7 +1784,7 @@
           "first_seen_at": "2026-10-01T04:49:57Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "bace8ede3d6b158d",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1275076401",
@@ -1802,7 +1802,7 @@
           "first_seen_at": "2026-10-01T04:49:57Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "9cd8466a6af40c3f",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1273901801",
@@ -1820,7 +1820,7 @@
           "first_seen_at": "2026-10-01T04:49:57Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "9d17dd47c8fe8aa9",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1442023433",
@@ -1838,7 +1838,7 @@
           "first_seen_at": "2026-09-29T04:47:55Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "698cd508bac90bee",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1411452933",
@@ -1856,7 +1856,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "621e7446ebfa6e1e",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1421134133",
@@ -1874,7 +1874,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "5efa22637712e89a",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1460361333",
@@ -1892,7 +1892,7 @@
           "first_seen_at": "2026-11-25T04:56:33Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "45f1148634517216",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1395177733",
@@ -1910,7 +1910,7 @@
           "first_seen_at": "2026-10-23T00:01:22Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "f7d84f2f0c032aa5",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1203820601",
@@ -1928,7 +1928,7 @@
           "first_seen_at": "2026-10-22T00:02:25Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "706fc1388c5dd167",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1449489433",
@@ -1946,7 +1946,7 @@
           "first_seen_at": "2026-10-20T23:52:22Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "ee4514aa124c8365",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1458549233",
@@ -1964,7 +1964,7 @@
           "first_seen_at": "2026-11-19T03:17:06Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "a6510aaa35063127",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1274702301",
@@ -1982,7 +1982,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "8b0d61bd3cd25308",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1243541501",
@@ -2000,7 +2000,7 @@
           "first_seen_at": "2026-10-16T23:32:58Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "22e8e3592c40f55f",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1417852333",
@@ -2018,7 +2018,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "ef25e83c77d075ba",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1417842133",
@@ -2036,7 +2036,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "eb861644dcee13a1",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1252564901",
@@ -2054,7 +2054,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "ba55768dc46e7e36",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1447977733",
@@ -2072,7 +2072,7 @@
           "first_seen_at": "2026-10-15T22:33:03Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "6ca7a78d081a93a6",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1382999233",
@@ -2090,7 +2090,7 @@
           "first_seen_at": "2026-10-14T23:56:46Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "4b33ef6995367070",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1255465001",
@@ -2108,7 +2108,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "bbed816cf58da39a",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1447669533",
@@ -2126,7 +2126,7 @@
           "first_seen_at": "2026-10-16T23:32:58Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "bfcfe4b2cc0f41e1",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1261642801",
@@ -2144,7 +2144,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "725bbf5304e041fd",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1261636701",
@@ -2162,7 +2162,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "8f36713b7ed7d5be",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1268956601",
@@ -2180,7 +2180,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "3a05eca205ce62e3",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1456357833",
@@ -2198,7 +2198,7 @@
           "first_seen_at": "2026-11-12T02:58:05Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "17b3c1c7b2eabdcb",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1456357733",
@@ -2216,7 +2216,7 @@
           "first_seen_at": "2026-11-12T02:58:05Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "4c53d5064bf72033",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1456343233",
@@ -2234,7 +2234,7 @@
           "first_seen_at": "2026-11-12T02:58:05Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "8138f7c47f73a1e4",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1266129201",
@@ -2252,7 +2252,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "6789058f6d0c8ad0",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1455745433",
@@ -2270,7 +2270,7 @@
           "first_seen_at": "2026-11-10T04:11:02Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "27a0101ae11841ee",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1455727233",
@@ -2288,7 +2288,7 @@
           "first_seen_at": "2026-11-10T04:11:02Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "dfe5475490d122a5",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1436334333",
@@ -2306,7 +2306,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "045e20717295dd69",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1264715001",
@@ -2324,7 +2324,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "0a1cb2cb6adc4653",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1435453533",
@@ -2342,7 +2342,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "e2befbb5273fa9d6",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1264714901",
@@ -2360,7 +2360,7 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "6d6cb56ed1715fa0",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         },
         {
           "source_id": "1434977333",
@@ -2378,10 +2378,19 @@
           "first_seen_at": "2026-09-19T10:15:18Z",
           "last_seen_at": "2026-12-02T17:35:19Z",
           "fingerprint": "e6dd601c34b49219",
-          "status": "STILL_OPEN"
+          "status": "UNKNOWN"
         }
       ],
-      "record_errors": []
+      "record_errors": [],
+      "collection_error": {
+        "category": "SOURCE_ERROR",
+        "scope": "source",
+        "stage": "collection",
+        "code": "SOURCE_PARTIAL",
+        "message": "NotCheckable: SuccessFactors public inventory request unavailable from runner: HTTPSConnectionPool(host='jobs.webuildgroup.com', port=443): Max retries exceeded with url: / (Caused by ConnectTimeoutError(<HTTPSConnection(host='jobs.webuildgroup.com', port=443) at 0x793d48553bf0>, 'Connection to jobs.webuildgroup.com timed out. (connect timeout=30)')); retained 0 validated observed jobs",
+        "batch": "JW3",
+        "company": "Webuild"
+      }
     },
     {
       "company": "TIM",
@@ -2414,7 +2423,7 @@
       "inventory_count": null,
       "target_jobs_count": 0,
       "source_url": "https://www.fastwebvodafone.it/lavora-con-noi/job-opportunities/",
-      "reason": "NotCheckable: Official inventory is reachable (200, 77762 bytes) but no safe exhaustive collector is implemented yet for LinkedIn-mediated / official portal transition; retained 0 validated observed jobs",
+      "reason": "NotCheckable: Official inventory is reachable (200, 77759 bytes) but no safe exhaustive collector is implemented yet for LinkedIn-mediated / official portal transition; retained 0 validated observed jobs",
       "jobs": [],
       "record_errors": [],
       "collection_error": {
@@ -2422,7 +2431,7 @@
         "scope": "source",
         "stage": "collection",
         "code": "SOURCE_PARTIAL",
-        "message": "NotCheckable: Official inventory is reachable (200, 77762 bytes) but no safe exhaustive collector is implemented yet for LinkedIn-mediated / official portal transition; retained 0 validated observed jobs",
+        "message": "NotCheckable: Official inventory is reachable (200, 77759 bytes) but no safe exhaustive collector is implemented yet for LinkedIn-mediated / official portal transition; retained 0 validated observed jobs",
         "batch": "JW3",
         "company": "Fastweb + Vodafone Italia"
       }
@@ -2518,7 +2527,7 @@
           "url": "https://carriere.italgas.it/job/Milano-AI-Engineer/1420925133/",
           "apply_url": "https://carriere.italgas.it/job/Milano-AI-Engineer/1420925133/",
           "first_seen_at": "2026-11-04T02:16:04Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "03cffbd853bdfe8b",
           "status": "STILL_OPEN"
         },
@@ -2536,7 +2545,7 @@
           "url": "https://carriere.italgas.it/job/Milano-MIDDLE-AI-Operations-Lead/1408405933/",
           "apply_url": "https://carriere.italgas.it/job/Milano-MIDDLE-AI-Operations-Lead/1408405933/",
           "first_seen_at": "2026-11-18T03:43:15Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "fbb65ed26174143a",
           "status": "STILL_OPEN"
         },
@@ -2554,7 +2563,7 @@
           "url": "https://carriere.italgas.it/job/Milano-Internship_Investor-Relations/1458054333/",
           "apply_url": "https://carriere.italgas.it/job/Milano-Internship_Investor-Relations/1458054333/",
           "first_seen_at": "2026-11-18T03:43:15Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "a4f4f595b4e61122",
           "status": "STILL_OPEN"
         },
@@ -2572,7 +2581,7 @@
           "url": "https://carriere.italgas.it/job/Milano-Real-Estate-Project-Manager-Investimenti/1457512833/",
           "apply_url": "https://carriere.italgas.it/job/Milano-Real-Estate-Project-Manager-Investimenti/1457512833/",
           "first_seen_at": "2026-11-16T23:45:11Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "34c6a4153f5d231b",
           "status": "STILL_OPEN"
         },
@@ -2590,7 +2599,7 @@
           "url": "https://carriere.italgas.it/job/Milano-Specialista-Operazioni-e-Valutazioni-straordinarie-Categorie-Protette-Legge-6899/1454747833/",
           "apply_url": "https://carriere.italgas.it/job/Milano-Specialista-Operazioni-e-Valutazioni-straordinarie-Categorie-Protette-Legge-6899/1454747833/",
           "first_seen_at": "2026-12-01T11:22:50Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "8e164f069d150a46",
           "status": "STILL_OPEN"
         }
@@ -2861,7 +2870,7 @@
           "url": "https://api.smartrecruiters.com/v1/companies/metgroup/postings/744000161261729",
           "apply_url": null,
           "first_seen_at": "2026-11-13T02:40:09Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "5946e7060b3900d1",
           "status": "STILL_OPEN"
         },
@@ -2879,7 +2888,7 @@
           "url": "https://api.smartrecruiters.com/v1/companies/metgroup/postings/744000154160719",
           "apply_url": null,
           "first_seen_at": "2026-10-07T18:18:55Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "530baa8507a8637e",
           "status": "STILL_OPEN"
         },
@@ -2897,7 +2906,7 @@
           "url": "https://api.smartrecruiters.com/v1/companies/metgroup/postings/744000154036660",
           "apply_url": null,
           "first_seen_at": "2026-10-07T18:18:55Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "b198d88284ea9df9",
           "status": "STILL_OPEN"
         },
@@ -2915,7 +2924,7 @@
           "url": "https://api.smartrecruiters.com/v1/companies/metgroup/postings/744000152948198",
           "apply_url": null,
           "first_seen_at": "2026-10-02T04:48:21Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "62c6413e8498f7de",
           "status": "STILL_OPEN"
         },
@@ -2933,7 +2942,7 @@
           "url": "https://api.smartrecruiters.com/v1/companies/metgroup/postings/744000147345180",
           "apply_url": null,
           "first_seen_at": "2026-09-19T10:15:18Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "4510d1823f7477b8",
           "status": "STILL_OPEN"
         }
@@ -2965,7 +2974,7 @@
           "url": "https://jobs.lever.co/octoenergy/bacde4b2-defc-48ba-b76c-f837e4488478",
           "apply_url": "https://jobs.lever.co/octoenergy/bacde4b2-defc-48ba-b76c-f837e4488478/apply",
           "first_seen_at": "2026-09-19T10:15:18Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "4c89fc6305bd8fd4",
           "status": "STILL_OPEN"
         },
@@ -2983,7 +2992,7 @@
           "url": "https://jobs.lever.co/octoenergy/c803dc23-10e8-421b-83a9-dd0c2e5d4a34",
           "apply_url": "https://jobs.lever.co/octoenergy/c803dc23-10e8-421b-83a9-dd0c2e5d4a34/apply",
           "first_seen_at": "2026-09-19T10:15:18Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "efe24332843d29be",
           "status": "STILL_OPEN"
         },
@@ -3001,7 +3010,7 @@
           "url": "https://jobs.lever.co/octoenergy/c61e2fa2-5dfc-4e5c-b680-41058d3bffa7",
           "apply_url": "https://jobs.lever.co/octoenergy/c61e2fa2-5dfc-4e5c-b680-41058d3bffa7/apply",
           "first_seen_at": "2026-09-19T10:15:18Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "f28e7776bfd95f99",
           "status": "STILL_OPEN"
         },
@@ -3019,7 +3028,7 @@
           "url": "https://jobs.lever.co/octoenergy/4439c884-d1c1-43a6-84c8-bd2c39732598",
           "apply_url": "https://jobs.lever.co/octoenergy/4439c884-d1c1-43a6-84c8-bd2c39732598/apply",
           "first_seen_at": "2026-09-19T10:15:18Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "e52ae8c8be14bb34",
           "status": "STILL_OPEN"
         },
@@ -3037,7 +3046,7 @@
           "url": "https://jobs.lever.co/octoenergy/b76f2306-2617-4fa7-9e8f-3a980d9fd59f",
           "apply_url": "https://jobs.lever.co/octoenergy/b76f2306-2617-4fa7-9e8f-3a980d9fd59f/apply",
           "first_seen_at": "2026-11-18T03:43:15Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "be02d19d17132e29",
           "status": "STILL_OPEN"
         },
@@ -3055,7 +3064,7 @@
           "url": "https://jobs.lever.co/octoenergy/c1e549d5-cb3e-41ef-87c5-a2838309c1d0",
           "apply_url": "https://jobs.lever.co/octoenergy/c1e549d5-cb3e-41ef-87c5-a2838309c1d0/apply",
           "first_seen_at": "2026-09-19T10:15:18Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "29d28bdc5cb66493",
           "status": "STILL_OPEN"
         }
@@ -3100,7 +3109,7 @@
           "url": "https://jobs.mundys.com/job/Milano-INVESTMENT-ASSOCIATE-20123/1361709655/",
           "apply_url": "https://jobs.mundys.com/job/Milano-INVESTMENT-ASSOCIATE-20123/1361709655/",
           "first_seen_at": "2026-09-19T10:15:18Z",
-          "last_seen_at": "2026-12-02T17:35:19Z",
+          "last_seen_at": "2026-12-02T17:53:15Z",
           "fingerprint": "ebca258821777cf4",
           "status": "STILL_OPEN"
         }
@@ -3116,7 +3125,7 @@
       "inventory_count": null,
       "target_jobs_count": 0,
       "source_url": "https://www.autostrade.it/it/persone/entra-nel-team",
-      "reason": "NotCheckable: Official inventory is reachable (200, 174063 bytes) but no safe exhaustive collector is implemented yet for new/migrated enterprise platform (unconfirmed); retained 0 validated observed jobs",
+      "reason": "NotCheckable: Official inventory is reachable (200, 174062 bytes) but no safe exhaustive collector is implemented yet for new/migrated enterprise platform (unconfirmed); retained 0 validated observed jobs",
       "jobs": [],
       "record_errors": [],
       "collection_error": {
@@ -3124,7 +3133,7 @@
         "scope": "source",
         "stage": "collection",
         "code": "SOURCE_PARTIAL",
-        "message": "NotCheckable: Official inventory is reachable (200, 174063 bytes) but no safe exhaustive collector is implemented yet for new/migrated enterprise platform (unconfirmed); retained 0 validated observed jobs",
+        "message": "NotCheckable: Official inventory is reachable (200, 174062 bytes) but no safe exhaustive collector is implemented yet for new/migrated enterprise platform (unconfirmed); retained 0 validated observed jobs",
         "batch": "JW3",
         "company": "Autostrade per l'Italia"
       }
@@ -3311,7 +3320,7 @@
       "inventory_count": null,
       "target_jobs_count": 0,
       "source_url": "https://jobs.siemens-energy.com/en_US/jobs/Jobs",
-      "reason": "NotCheckable: Official inventory is reachable (200, 184481 bytes) but no safe exhaustive collector is implemented yet for Avature; retained 0 validated observed jobs",
+      "reason": "NotCheckable: Official inventory is reachable (200, 184427 bytes) but no safe exhaustive collector is implemented yet for Avature; retained 0 validated observed jobs",
       "jobs": [],
       "record_errors": [],
       "collection_error": {
@@ -3319,7 +3328,7 @@
         "scope": "source",
         "stage": "collection",
         "code": "SOURCE_PARTIAL",
-        "message": "NotCheckable: Official inventory is reachable (200, 184481 bytes) but no safe exhaustive collector is implemented yet for Avature; retained 0 validated observed jobs",
+        "message": "NotCheckable: Official inventory is reachable (200, 184427 bytes) but no safe exhaustive collector is implemented yet for Avature; retained 0 validated observed jobs",
         "batch": "JW3",
         "company": "Siemens Energy"
       }
@@ -3390,7 +3399,7 @@
       "inventory_count": null,
       "target_jobs_count": 0,
       "source_url": "https://www.cellnex.com/talent/job-opportunities/",
-      "reason": "NotCheckable: Official inventory is reachable (200, 646972 bytes) but no safe exhaustive collector is implemented yet for Custom official careers; retained 0 validated observed jobs",
+      "reason": "NotCheckable: Official inventory is reachable (200, 646974 bytes) but no safe exhaustive collector is implemented yet for Custom official careers; retained 0 validated observed jobs",
       "jobs": [],
       "record_errors": [],
       "collection_error": {
@@ -3398,7 +3407,7 @@
         "scope": "source",
         "stage": "collection",
         "code": "SOURCE_PARTIAL",
-        "message": "NotCheckable: Official inventory is reachable (200, 646972 bytes) but no safe exhaustive collector is implemented yet for Custom official careers; retained 0 validated observed jobs",
+        "message": "NotCheckable: Official inventory is reachable (200, 646974 bytes) but no safe exhaustive collector is implemented yet for Custom official careers; retained 0 validated observed jobs",
         "batch": "JW3",
         "company": "Cellnex Italia"
       }
