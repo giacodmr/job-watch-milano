@@ -1,5 +1,5 @@
 JOB WATCH RUN
-Run: 2a46df2e8d15d18c021fa888
+Run: 57bd0b5d20c2c1292cf2ce35
 State: NEEDS_REVIEW
 Collection: COMPLETE_WITH_WARNINGS
 JW1: NEEDS_REVIEW
@@ -7,28 +7,30 @@ JW2: NEEDS_REVIEW
 JW3: NEEDS_REVIEW
 JW4: NEEDS_REVIEW
 Amazon: VERIFIED
-Mastercard: PARTIAL
+Mastercard: FAILED
 
-Daily actionable remaining: 22
-Historical backlog: 58
-Processable semantic pending: 58
+Daily actionable remaining: 17
+Historical backlog: 60
+Processable semantic pending: 55
 JD retry deferred: 0
 JD unavailable: 6
-Source failures: 19
-Partial sources: 125
-record errors: 17
-source errors: 145
+Source failures: 29
+Partial sources: 116
+record errors: 18
+source errors: 146
 batch errors: 0
 global errors: 0
 DAILY_COMPLETE: false
 FULL_SEMANTIC_COMPLETE: false
-Remaining: {'batch': 'JW1', 'action': 'SEMANTIC_REVIEW', 'count': 3, 'reason': 'Review exact current fingerprints in daily worklist'}
+Remaining: {'batch': 'JW1', 'action': 'COLLECT_CURRENT_DAY', 'reason': 'Official source snapshot is not for the current Rome workday (23:00 collection boundary)'}
 Remaining: {'batch': 'JW1', 'action': 'REPORT_OPPORTUNITIES', 'count': 2, 'reason': 'Show decided opportunities/material updates; persist surfaced fingerprints'}
 Remaining: {'batch': 'JW1', 'action': 'AUTONOMOUS_SEARCH', 'reason': 'Search official sources; record actual query/date/source/result in activity'}
-Remaining: {'batch': 'JW2', 'action': 'SEMANTIC_REVIEW', 'count': 2, 'reason': 'Review exact current fingerprints in daily worklist'}
+Remaining: {'batch': 'JW1', 'action': 'RETRY_PRIORITY_COLLECTION', 'company': 'Mastercard', 'reason': 'No usable priority inventory; retry official source'}
+Remaining: {'batch': 'JW2', 'action': 'COLLECT_CURRENT_DAY', 'reason': 'Official source snapshot is not for the current Rome workday (23:00 collection boundary)'}
 Remaining: {'batch': 'JW2', 'action': 'REPORT_OPPORTUNITIES', 'count': 8, 'reason': 'Show decided opportunities/material updates; persist surfaced fingerprints'}
 Remaining: {'batch': 'JW2', 'action': 'AUTONOMOUS_SEARCH', 'reason': 'Search official sources; record actual query/date/source/result in activity'}
+Remaining: {'batch': 'JW3', 'action': 'COLLECT_CURRENT_DAY', 'reason': 'Official source snapshot is not for the current Rome workday (23:00 collection boundary)'}
+Remaining: {'batch': 'JW3', 'action': 'SEMANTIC_REVIEW', 'count': 1, 'reason': 'Review exact current fingerprints in daily worklist'}
 Remaining: {'batch': 'JW3', 'action': 'AUTONOMOUS_SEARCH', 'reason': 'Search official sources; record actual query/date/source/result in activity'}
-Remaining: {'batch': 'JW4', 'action': 'SEMANTIC_REVIEW', 'count': 1, 'reason': 'Review exact current fingerprints in daily worklist'}
 Remaining: {'batch': 'JW4', 'action': 'REPORT_OPPORTUNITIES', 'count': 6, 'reason': 'Show decided opportunities/material updates; persist surfaced fingerprints'}
 Remaining: {'batch': 'JW4', 'action': 'AUTONOMOUS_SEARCH', 'reason': 'Search official sources; record actual query/date/source/result in activity'}
