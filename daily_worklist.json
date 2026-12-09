@@ -1,23 +1,23 @@
 {
   "version": "2.0",
   "snapshot": {
-    "run_id": "b20e00aedd515c461c625a1b",
+    "run_id": "cb36f87054b7af55da48bb4d",
     "source_generated_at": {
-      "JW1": "2026-12-09T06:48:36Z",
-      "JW2": "2026-12-09T06:49:48Z",
-      "JW3": "2026-12-09T06:49:58Z",
-      "JW4": "2026-12-09T06:50:40Z"
+      "JW1": "2026-12-09T07:06:02Z",
+      "JW2": "2026-12-09T07:07:43Z",
+      "JW3": "2026-12-09T07:07:54Z",
+      "JW4": "2026-12-09T07:08:48Z"
     },
     "priority_snapshot_at": {
-      "Amazon": "2026-12-09T06:50:58.878255+00:00"
+      "Amazon": "2026-12-09T07:09:06.190709+00:00"
     },
     "rules_sha256": "986b0d0ce124cbe7bbe4f12a2c844262be0da49826c204d15cfcbb1b3c96c945",
     "source_sha256": {
-      "current_jobs_jw1.json": "9eb5416ca2742fe4bd3a82a5e48ad9c75e54ad9aa2056b71b49d65027b4e1520",
-      "current_jobs_jw2.json": "deab8e262f413b0d316f0bfe258370af4cd98dd59770fa0099691613dd100b01",
-      "current_jobs_jw3.json": "0c10390ac69d76b39a8b1533c5ba1b6222f09edd1c29d0a7376af09f3dd0e6f7",
-      "current_jobs_jw4.json": "6283a0a0fa721965cf6c2fe1ac22cf9f2e664fb836b9e76cfc28fee68648fc6f",
-      "amazon_target_check.json": "c5e0d4dd5a4e53a227b5d57e751023eaf983e336bc338b23f160940d5d8470e9",
+      "current_jobs_jw1.json": "7119913bf12410f9841668eabdf25d52f3b967dc235e59f1db38a4352d0186b8",
+      "current_jobs_jw2.json": "965957a04c8cd03fd1207300b55252d07d6d42bda55ada21eb02addf14f00431",
+      "current_jobs_jw3.json": "d46a303a9a488055c800f68a7e8e946084995e1cc7324387de74bc3541ca8774",
+      "current_jobs_jw4.json": "55acf5625b284eb39c5ea202eddb7da10b4f26bf074d573f5fe2ecae29948334",
+      "amazon_target_check.json": "9b79c515dac192015f5c5db26da5e204921b5f8c8df88f833adf684a6a38d850",
       "job_watch_rules.json": "986b0d0ce124cbe7bbe4f12a2c844262be0da49826c204d15cfcbb1b3c96c945",
       "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38",
       "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16"
@@ -26,12 +26,12 @@
   "rules_file": "job_watch_rules.json",
   "instructions_file": "DAILY.md",
   "summary": {
-    "records": 74,
-    "daily_semantic_pending": 2,
+    "records": 72,
+    "daily_semantic_pending": 0,
     "backlog_assigned": 0,
-    "historical_backlog_remaining": 120,
-    "full_semantic_pending": 122,
-    "processable_semantic_pending": 116,
+    "historical_backlog_remaining": 118,
+    "full_semantic_pending": 118,
+    "processable_semantic_pending": 112,
     "jd_retry_deferred": 0,
     "jd_unavailable": 6
   },
@@ -1520,38 +1520,6 @@
       "first_seen_at": "2026-09-19T10:16:41Z",
       "decision": {},
       "lifecycle": "CLOSED_OR_UNVERIFIED"
-    },
-    {
-      "batch": "JW1",
-      "job_key": "Mastercard::R-280974",
-      "action": "NEW_CANDIDATE",
-      "needs_semantic_review": true,
-      "company": "Mastercard",
-      "source_id": "R-280974",
-      "title": "Manager, Wholesale Trade Account Management( Customer Success )",
-      "location": "London, England (Angel Lane)",
-      "priority_company": true,
-      "canonical_url": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers/job/London-England-Angel-Lane/Manager--Wholesale-Trade-Account-Management_R-280974",
-      "fingerprint": "6893efe821634d5d",
-      "current_status": "NEW",
-      "threshold": 80,
-      "first_seen_at": "2026-12-09T06:48:35Z"
-    },
-    {
-      "batch": "JW1",
-      "job_key": "Mastercard::R-295463",
-      "action": "NEW_CANDIDATE",
-      "needs_semantic_review": true,
-      "company": "Mastercard",
-      "source_id": "R-295463",
-      "title": "Director, Services Business Development",
-      "location": "London, England (Devonshire Square)",
-      "priority_company": true,
-      "canonical_url": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers/job/London-England-Devonshire-Square/Director--Services-Business-Development_R-295463",
-      "fingerprint": "37c44345530506df",
-      "current_status": "NEW",
-      "threshold": 80,
-      "first_seen_at": "2026-12-09T06:48:35Z"
     }
   ],
   "lifecycle_updates": [],
@@ -1571,6 +1539,10 @@
     {
       "batch": "JW4",
       "action": "AUTONOMOUS_SEARCH"
+    },
+    {
+      "action": "RETRY_PRIORITY_COLLECTION",
+      "company": "Mastercard"
     }
   ]
 }
