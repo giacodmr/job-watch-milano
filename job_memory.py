@@ -129,6 +129,9 @@ def validate_memory(memory, batch, owners=None):
         if 'jd_fetch' in row:
             from jd_retry import validate
             validate(row['jd_fetch'])
+        if 'daily_pending_fingerprint' in row:
+            marker = row['daily_pending_fingerprint']
+            assert isinstance(marker, str) and marker, 'Invalid Daily pending fingerprint'
         semantic = row.get('semantic', {})
         if isinstance(semantic, dict) and 'historical_evidence' in semantic:
             evidence = semantic['historical_evidence']
@@ -214,6 +217,9 @@ def resolve_identities(current, memory):
         if matches:
             aliases.update(k for k,_ in matches if k!=key)
             choices=[r for _,r in matches]+[own]
+            fingerprint = job.get('fingerprint')
+            if fingerprint and any(r.get('daily_pending_fingerprint') == fingerprint for r in choices):
+                merged['daily_pending_fingerprint'] = fingerprint
             for section,stamp in (('user','decided_at'),('surfacing','last_surfaced_at'),('semantic','analyzed_at')):
                 options=[r[section] for r in choices if r.get(section)]
                 if section=='semantic':

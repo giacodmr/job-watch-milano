@@ -142,6 +142,44 @@ class MemoryTests(unittest.TestCase):
         self.f.put('job_memory_jw3.json',mem)
         self.assertEqual(daily.build_worklist()['summary']['daily_semantic_pending'],0)
         self.assertGreater(daily.build_worklist()['summary']['full_semantic_pending'],0)
+
+    def test_daily_selection_survives_recollection_until_review_or_verified_closure(self):
+        reviewed = self.add_job(sid='2')
+        closed = self.add_job(sid='3')
+        unavailable = self.add_job(sid='4')
+        for sid in range(5, 28):
+            self.add_job(sid=f'z{sid}')
+
+        def pending(work):
+            return [r['job_key'] for r in work['records'] if r['action'] == 'NEW_CANDIDATE']
+
+        initial = daily.build_worklist()
+        admitted = pending(initial)
+        self.assertEqual(len(admitted), 20)
+        self.assertTrue(daily.remember_pending(initial))
+        self.assertFalse(daily.remember_pending(initial))
+        inventory = self.f.get('current_jobs_jw3.json')
+        jobs = inventory['companies'][0]['jobs']
+        for job in jobs:
+            job['status'] = 'STILL_OPEN'
+        unavailable = next(job for job in jobs if job['source_id'] == unavailable['source_id'])
+        unavailable['status'] = 'UNKNOWN'
+        self.f.put('current_jobs_jw3.json', inventory)
+        self.assertCountEqual(pending(daily.build_worklist()), set(admitted) - {'JW3::4'})
+        self.assertEqual(load_memory('jw3', self.root)['records']['JW3::4']['daily_pending_fingerprint'], 'abc')
+
+        unavailable['status'] = 'STILL_OPEN'
+        next(job for job in jobs if job['source_id'] == closed['source_id'])['status'] = 'CLOSED'
+        self.f.put('current_jobs_jw3.json', inventory)
+        sync.sync_batch('jw3')
+        memory = self.f.get('job_memory_jw3.json')
+        memory['records'][f"JW3::{reviewed['source_id']}"]['semantic'] = full_decision()
+        self.f.put('job_memory_jw3.json', memory)
+        work = daily.build_worklist(at='2026-10-05T08:00:00Z')
+        self.assertCountEqual(pending(work), set(admitted) - {'JW3::2', 'JW3::3'})
+        self.assertNotIn('daily_pending_fingerprint', load_memory('jw3', self.root)['records']['JW3::3'])
+        self.assertEqual(work['summary']['full_semantic_pending'], 25)
+
     def test_batch_isolation_worker_commit_and_replay(self):
         for b in ps.BATCHES:
             if b!='jw3':self.add_job(b=b)

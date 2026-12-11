@@ -599,6 +599,10 @@ def project_batch(batch: str, root=None, *, memory_override=None, at=None) -> di
         if matching(technical, rec):
             rec['jd_fetch'] = technical
         rec['worker_eligible'] = bool(rec['needs_analysis'] and eligible(technical, rec, at or now()))
+        rec['daily_pending'] = bool(
+            rec['needs_analysis'] and fingerprint and
+            effective.get(key, {}).get('daily_pending_fingerprint') == fingerprint
+        )
         records[key] = rec
 
     for key, job in current_all.items():

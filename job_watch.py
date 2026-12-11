@@ -173,6 +173,11 @@ def stage(name):
         report['errors'] = [e for e in report['errors'] if e.get('stage') in keep]
         report['stages'] = {k:v for k,v in report['stages'].items() if k.split(':')[0] in {'collection','reconciliation','amazon'}}
         atomic_json(ROOT/'pipeline_execution.json',report)
+    if name in {'collect','amazon'}:
+        # Seed the current selection before replacing the inventory. This also
+        # covers the first run after upgrading an existing checkout.
+        from daily_worklist import build_worklist, remember_pending
+        attempt('preserve_daily_pending', lambda: remember_pending(build_worklist()), root=ROOT)
     if name == 'collect':
         for b in BATCHES: attempt('collection',lambda b=b:invoke("collector","collect_batch",b),batch=b,root=ROOT)
         for b in BATCHES: attempt('reconciliation',lambda b=b:invoke("reconcile_workday_target_paths","reconcile_batch",b),batch=b,root=ROOT)
@@ -187,7 +192,7 @@ def stage(name):
     # Maintenance can enrich priority rows, recount inventories and archive CLOSED
     # jobs. Checkpoint their final hashes so a complete collection becomes a no-op.
     attempt('snapshot',lambda:refresh_run_state(ROOT),root=ROOT)
-    attempt('worklist',lambda:invoke('daily_worklist','main'),root=ROOT)
+    attempt('worklist',lambda:invoke('daily_worklist','main',True),root=ROOT)
     for b in BATCHES: attempt('metrics',lambda b=b:invoke('audit_job_watch','write_batch_metrics',b),batch=b,root=ROOT)
     # Validation failures invalidate certification, not valid collection checkpoints.
     attempt('validation',lambda:invoke('validate_job_watch_state','main'),root=ROOT)
