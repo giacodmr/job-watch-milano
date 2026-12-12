@@ -148,18 +148,22 @@ def invoke(module, function, *args, **kwargs):
     return getattr(importlib.import_module(module),function)(*args, **kwargs)
 
 
-def manual_collect():
-    """Resolve a force request from the event commit even after main advances."""
-    from collection_freshness import manual_collection_requested
+def published_collection_request():
+    """Recheck main after fetch, even if the workflow guard admitted the event."""
+    from collection_freshness import collection_request
+    from pipeline_state import now
 
     event = os.environ.get('GITHUB_EVENT_NAME')
     paths = []
     payload = {}
     if event == 'push':
         paths = git('diff-tree', '--no-commit-id', '--name-only', '-r', os.environ['GITHUB_SHA']).splitlines()
-        if os.environ.get('GITHUB_EVENT_PATH'):
-            payload = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
-    return manual_collection_requested(event, payload, paths)
+    if event == 'workflow_dispatch' or (event == 'push' and os.environ.get('GITHUB_EVENT_PATH')):
+        payload = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+    if event == 'workflow_dispatch' and not isinstance(payload.get('inputs'), dict):
+        raise ValueError('Missing dispatch inputs')
+    return collection_request(event, payload, paths, ROOT, now(),
+                              os.environ.get('RECOVERY_ENABLED') == 'true')
 
 
 def prepare_collection(plan, at):
@@ -392,7 +396,13 @@ def main():
             git('fetch','origin','main')
             git('reset','--hard','origin/main')
             if patch_bytes is not None: (ROOT/'daily_updates.json').write_bytes(patch_bytes)
-        force = args.publish and args.stage == 'collect' and manual_collect()
+        force = False
+        if args.publish and args.stage == 'collect':
+            request = published_collection_request()
+            if request == 'skip':
+                print('Collection no longer due after checkout')
+                return
+            force = request == 'force'
         ok = project_state() if args.stage == 'project' else stage(args.stage, force=force)
         if args.publish:
             # Recovery must preserve the consumed command too, not only derived outputs.

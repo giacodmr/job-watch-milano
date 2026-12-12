@@ -81,7 +81,13 @@ def manual_collection_requested(event_name, event, changed_paths=()):
     demand a same-day recovery re-collection.
     """
     if event_name == 'workflow_dispatch':
-        return True
+        inputs = event.get('inputs', {})
+        mode = inputs.get('mode', 'manual')
+        if mode == 'manual' and not inputs.get('recovery_day'):
+            return True
+        if mode == 'recovery' and inputs.get('recovery_day'):
+            return False
+        raise ValueError('Invalid collector dispatch mode or day')
     if event_name != 'push':
         return False
     if '.job_watch_manual_run' in set(changed_paths or ()):
@@ -192,3 +198,16 @@ def recovery_needed(root, at):
             if count != data.get('summary', {}).get(status, 0):
                 return True
     return not worker_snapshot_ready(root, at)
+
+
+def collection_request(event_name, event, changed_paths, root, at, enabled=False):
+    """Return force, planned or skip at both checkout boundaries."""
+    if manual_collection_requested(event_name, event, changed_paths):
+        return 'force'
+    if event_name == 'workflow_dispatch':
+        local = datetime.fromisoformat(at.replace('Z', '+00:00')).astimezone(ROME)
+        if (not enabled or event['inputs']['recovery_day'] != str(workday(at))
+                or local.hour != 8 or local.minute >= 25):
+            return 'skip'
+        return 'planned' if collection_plan(root, at) else 'skip'
+    return 'planned' if recovery_needed(root, at) else 'skip'

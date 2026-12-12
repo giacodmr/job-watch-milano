@@ -1,4 +1,5 @@
 """Exercise the actual Actions guard with a queued, stale event checkout."""
+import json
 import os
 from pathlib import Path
 import re
@@ -44,7 +45,7 @@ class QueuedScheduleTests(unittest.TestCase):
             git('add', '.')
             git('commit', '-m', 'Previous writer completes collection')
             published_sha = git('rev-parse', 'HEAD')
-            def guard(event='schedule'):
+            def guard(event='schedule', inputs=None):
                 git('checkout', '--detach', event_sha)
                 # Model checkout's configured ref; absent ref pins the event SHA.
                 if ref:
@@ -55,6 +56,10 @@ class QueuedScheduleTests(unittest.TestCase):
                 env = {**os.environ, 'PYTHONDONTWRITEBYTECODE': '1', 'EVENT_NAME': event, 'EVENT_SHA': event_sha,
                        'SCHEDULE': '17 23 * * *', 'GITHUB_OUTPUT': str(output),
                        'GITHUB_STEP_SUMMARY': str(summary)}
+                if event == 'workflow_dispatch':
+                    event_path = Path(tmp) / 'dispatch.json'
+                    event_path.write_text(json.dumps({'inputs': inputs or {'mode': 'manual'}}))
+                    env.update(GITHUB_EVENT_PATH=str(event_path), RECOVERY_ENABLED='true')
                 subprocess.run([sys.executable, '-c', script], cwd=root, env=env, check=True, capture_output=True)
                 self.assertEqual(git('status', '--porcelain'), '')
                 return output.read_text(), summary.read_text()
@@ -65,6 +70,8 @@ class QueuedScheduleTests(unittest.TestCase):
                 self.assertIn('Event SHA: ' + event_sha, summary)
             self.assertIn('should_run=false', guard('push')[0])
             self.assertIn('should_run=true', guard('workflow_dispatch')[0])
+            self.assertIn('should_run=false', guard('workflow_dispatch', {
+                'mode': 'recovery', 'recovery_day': '2025-01-01'})[0])
             current = fixture.get('current_jobs_jw3.json')
             current['summary']['FAILED'] = 1
             fixture.put('current_jobs_jw3.json', current)

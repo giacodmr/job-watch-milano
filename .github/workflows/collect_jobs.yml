@@ -8,6 +8,15 @@ on:
         type: choice
         options: [collect]
         default: collect
+      mode:
+        description: "Manual full collection or guarded morning recovery"
+        type: choice
+        options: [manual, recovery]
+        default: manual
+      recovery_day:
+        description: "Rome workday YYYY-MM-DD for recovery only"
+        type: string
+        required: false
   push:
     branches:
       - main
@@ -27,6 +36,9 @@ on:
       timezone: "Europe/Rome"
     - cron: "47 23 * * *"
       timezone: "Europe/Rome"
+
+env:
+  RECOVERY_ENABLED: ${{ vars.JOB_WATCH_RECOVERY_ENABLED }}
 
 permissions:
   contents: write
@@ -67,7 +79,7 @@ jobs:
           import subprocess
           from pathlib import Path
           from pipeline_state import now
-          from collection_freshness import recovery_needed, manual_collection_requested
+          from collection_freshness import collection_request
 
           checked_at = now()
           # Sentinel pushes are recovery attempts too: a preceding writer may
@@ -77,6 +89,8 @@ jobs:
               payload = json.loads(Path(payload_path).read_text()) if payload_path else {}
           except (OSError, ValueError):
               payload = {}
+          if os.environ.get("EVENT_NAME") == "workflow_dispatch" and not isinstance(payload.get("inputs"), dict):
+              raise ValueError("Missing dispatch inputs")
           # GitHub App pushes can omit commits[].modified in the event payload.
           # Resolve the exact triggering commit, never a later main HEAD.
           changed_paths = []
@@ -88,10 +102,9 @@ jobs:
                   ).splitlines()
               except (subprocess.CalledProcessError, KeyError):
                   changed_paths = []
-          manual = manual_collection_requested(os.environ.get("EVENT_NAME"), payload, changed_paths)
-          print(f"Explicit manual sentinel in event commit: {'.job_watch_manual_run' in changed_paths}")
-          should = manual or recovery_needed(Path('.'), checked_at)
-          reason = "explicit manual collector recovery requested" if manual else ("missing, stale or incomplete collection for this Rome workday" if should else "complete snapshots for this Rome workday")
+          reason = collection_request(os.environ.get("EVENT_NAME"), payload, changed_paths,
+                                      Path("."), checked_at, os.environ.get("RECOVERY_ENABLED") == "true")
+          should = reason != "skip"
 
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
               f.write(f"should_run={'true' if should else 'false'}\n")

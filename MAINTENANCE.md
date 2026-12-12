@@ -69,3 +69,70 @@ fonte. Il batch riconcilia le altre fonti e conserva le posizioni pregresse
 come UNKNOWN quando non c'è prova di chiusura. Il budget HTTP per fonte limita
 le richieste successive e le attese Retry-After durante la raccolta. È un
 limite cooperativo, soggetto ai timeout del trasporto e ai limiti del runner.
+
+## S4 · Prototipo locale di recupero mattutino
+
+Base di confronto PR #60, commit 21c682eaa3503321802c9dd02b18ea2d5545f375.
+Il comando `python tools/offline_unittest.py -q test_recovery_trigger test_scheduler_recovery`
+prova la scelta con un orologio simulato. Il trasporto di recovery_trigger.py
+registra la richiesta in memoria. Il ramo di recupero in Actions resta spento
+finché JOB_WATCH_RECOVERY_ENABLED non vale esattamente true.
+
+### Orari e criteri
+
+Il cron GitHub delle 23:07, 23:17, 23:32 e 23:47 si riferisce a Europe/Rome.
+Nell'audit dell'11 dicembre lo scarto tra slot e runner era 5h13–13h23.
+Mancavano i dati per attribuirlo a scheduler o attesa in coda. Dal comando
+Python al push trascorrevano 5m28s–11m56s. Questi estremi descrivono il campione.
+Alle 08:30 resterebbero 3m04s oltre la durata più lunga osservata entro le 08:45.
+
+Proposta di controllo alle 08:00 di Roma, con accettazione del segnale esterno
+fino alle 08:15 escluse. Il runner ricontrolla main e il piano prima delle
+08:25 escluse. All'ultimo avvio utile restano circa 8m04s di margine oltre
+11m56s. La coda può esaurire questo margine. In quel caso S3 usa i dati
+disponibili o espone l'avviso di indisponibilità alle 09:00. Le normali
+pianificazioni S2 e la raccolta manuale conservano la loro semantica.
+
+### Piano di attivazione futura
+
+1. Dopo approvazione, verificare i limiti gratuiti di Workers, del registro
+   di prenotazione e di Actions, insieme alla disponibilità del runner.
+   Se è richiesto un piano a pagamento mantenere il prototipo spento.
+2. Valutare un Cron Trigger Cloudflare con espressione UTC `0 6,7 * * *`.
+   Filtrare subito l'ora Europe/Rome, anche nei cambi di ora. Per il servizio
+   reale predisporre una proiezione compatta dello stato legata allo SHA di
+   main, oppure eseguire la lettura e il calcolo su un host esistente.
+   Verificare il costo CPU prima di trattare i file reali. La simulazione
+   Python usa un checkout locale ed esegue la logica S2 direttamente.
+3. Leggere stato delle run e dati pubblicati su un unico commit. Stato
+   ignoto, coda o lavoro attivo sospendono l'invio. Implementare una
+   prenotazione atomica durevole su chiave collect:<giorno>:morning prima
+   del dispatch. Il lock locale dimostra solo la concorrenza nel processo.
+   Registrare separatamente risposta, ID run, avvio e SHA pubblicato.
+   Una risposta incerta richiede riconciliazione con run e commit, senza
+   ripetere l'invio. Un run terminato da solo non prova la pubblicazione.
+4. Usare una credenziale limitata al repository, Actions in scrittura per
+   il dispatch e Contents in lettura per lo stato. Tenere il segreto
+   nel servizio esterno. Validare in sola lettura, poi verificare che il
+   workflow su main riconosca mode e recovery_day prima di abilitare il
+   flag. Inviare esclusivamente al workflow collect_jobs.yml su main con
+   stage=collect, mode=recovery e recovery_day nel formato YYYY-MM-DD.
+   Autorizzare a parte la prima esecuzione e misurare i tempi effettivi.
+5. Per disattivare, spegnere il trigger esterno, rimuovere il flag,
+   riconciliare le richieste in volo e revocare la credenziale dedicata.
+   Per ripristinare il codice revertire il solo commit S4.
+
+Il trigger esterno usa ancora i runner GitHub. Un'esecuzione indipendente
+richiederebbe un host già disponibile e acceso nella finestra, con controllo
+del writer e pubblicazione sicura. Non è stata collaudata in questa fase.
+
+Riferimenti tecnici per l'attivazione
+
+- [Cloudflare Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
+- [Limiti Workers](https://developers.cloudflare.com/workers/platform/limits/)
+- [GitHub workflow dispatch](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event)
+
+Verifica locale su copia isolata con Python 3.12.16. Superati 45 test mirati.
+Suite offline di 283 test con uno skip per age. Superati preflight, input,
+sync, strict e confronto byte per byte dopo un secondo sync. YAML validato
+localmente. Tempi di dispatch e consegna reale restano da misurare.
