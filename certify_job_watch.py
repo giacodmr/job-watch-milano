@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Single deterministic authority for daily/full completion and readable health."""
+import json
+from hashlib import sha256
 from pathlib import Path
 from pipeline_state import BATCHES, load, stable_dump, now, snapshot, priority_status, search_complete, error
 ROOT = Path(__file__).resolve().parent
@@ -10,7 +12,9 @@ def certify(root=ROOT):
     priority = priority_status(root)
     report = load('pipeline_execution.json',{'stages':{},'errors':[]},root)
     audit = load('job_watch_audit.json',{'batches':{}},root)
-    work = load('daily_worklist.json',{'records':[],'lifecycle_updates':[]},root)
+    work_path = root / 'daily_worklist.json'
+    work_bytes = work_path.read_bytes() if work_path.exists() else None
+    work = json.loads(work_bytes) if work_bytes else {'records': [], 'lifecycle_updates': []}
     errors = list(report.get('errors',[]))
     # Persisted source results remain authoritative when another stage runs.
     for b in BATCHES:
@@ -80,6 +84,7 @@ def certify(root=ROOT):
     counts = {scope:sum(e['scope']==scope for e in errors) for scope in ('record','source','batch','global')}
     # Health is bound to authoritative sources, not old audit timestamps.
     return {'version':'2.0','generated_at':now(),'run_id':token['run_id'],'snapshot':token,'status':status,
+        'worklist_sha256':sha256(work_bytes).hexdigest() if work_bytes else None,
         'collection_status':'COMPLETE_WITH_WARNINGS' if collection_errors else 'COMPLETE',
         'DAILY_COMPLETE':daily,'FULL_SEMANTIC_COMPLETE':full,'priority_checks':priority,'batches':batches,'coverage':coverage,
         'daily_actionable_remaining':sum(v['actionable_delta_pending']+v['reporting_pending'] for v in batches.values()),

@@ -83,7 +83,7 @@ def audit_batch(batch: str, run_state: dict) -> dict:
     from pipeline_state import snapshot
     work = read_json(ROOT/'daily_worklist.json', {})
     if work.get('snapshot') != snapshot(ROOT): work = build_worklist()
-    assigned = {r['job_key'] for r in work['records'] if r['batch']==batch.upper() and r['needs_semantic_review']}
+    assigned = {r['job_key'] for r in work['records'] if r['batch']==batch.upper() and r['needs_semantic_review'] and not r.get('review_deferred')}
     rules = read_json(ROOT / "job_watch_rules.json", {})
     never_disappear_since = ((rules.get("user_decision_policy") or {}).get("never_disappear_since"))
     certification = run_certification(batch, current, run_state)
@@ -268,6 +268,9 @@ def write_batch_metrics(batch):
     payload = read_json(ROOT/'job_watch_audit.json',{'version':'2.0','batches':{}})
     payload['version'] = '2.0'
     payload.pop('definition',None)
+    # A legacy global timestamp survives partial rewrites and can be months old.
+    # Use each batch's source_generated_at for collection freshness.
+    payload.pop('generated_at', None)
     payload.setdefault('batches',{})[batch.upper()] = audit_batch(batch,{})
     write_json(ROOT/'job_watch_audit.json',payload)
     return payload['batches'][batch.upper()]

@@ -2,6 +2,7 @@
 """Explicit collector/sync entry point; shared by Actions and local verification."""
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -78,7 +79,8 @@ def apply_updates(locked=False):
                         if older_timestamp(row.get('analyzed_at'), store['records'].get(key,{}).get('semantic',{}).get('analyzed_at')): raise ValueError('Older semantic decision cannot overwrite a newer review')
                         valid, reason = semantic_decision_valid(row,rec)
                         if not valid: raise ValueError(reason)
-                    elif (batch,key) not in allowed or not row.get('surfaced_at') or not row.get('surfaced_status'):
+                    elif ((batch,key) not in allowed or allowed[batch,key]['action'] == 'NEW_CANDIDATE'
+                          or not row.get('surfaced_at') or not row.get('surfaced_status')):
                         raise ValueError('Incomplete surfaced history')
                     record = store['records'].setdefault(key, {})
                     record['identity'] = {f:rec[f] for f in IDENTITY_FIELDS if rec.get(f) is not None}
@@ -141,12 +143,63 @@ def apply_updates(locked=False):
     return True
 
 
-def invoke(module, function, *args):
+def invoke(module, function, *args, **kwargs):
     import importlib
-    return getattr(importlib.import_module(module),function)(*args)
+    return getattr(importlib.import_module(module),function)(*args, **kwargs)
 
 
-def stage(name):
+def published_collection_request():
+    """Recheck main after fetch, even if the workflow guard admitted the event."""
+    from collection_freshness import collection_request
+    from pipeline_state import now
+
+    event = os.environ.get('GITHUB_EVENT_NAME')
+    paths = []
+    payload = {}
+    if event == 'push':
+        paths = git('diff-tree', '--no-commit-id', '--name-only', '-r', os.environ['GITHUB_SHA']).splitlines()
+    if event == 'workflow_dispatch' or (event == 'push' and os.environ.get('GITHUB_EVENT_PATH')):
+        payload = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+    if event == 'workflow_dispatch' and not isinstance(payload.get('inputs'), dict):
+        raise ValueError('Missing dispatch inputs')
+    return collection_request(event, payload, paths, ROOT, now(),
+                              os.environ.get('RECOVERY_ENABLED') == 'true')
+
+
+def prepare_collection(plan, at):
+    """Keep prior errors for untouched sources and budget attempts across syncs."""
+    from collection_freshness import workday
+    from pipeline_state import load, atomic_json
+
+    report = load('pipeline_execution.json', {'version':'1.0','stages':{},'errors':[]}, ROOT)
+    day = str(workday(at))
+    history = report.get('collection_attempts', {})
+    if history.get('workday') != day:
+        history = {'workday': day}
+    for batch, sources in plan.items():
+        counts = history.setdefault(batch, {'full': 0, 'retried': []})
+        if sources is None:
+            counts['full'] += 1
+        else:
+            counts['retried'] = sorted(set(counts['retried']).union(sources))
+
+    def retain(error):
+        if error['stage'] == 'amazon':
+            return 'amazon' not in plan or (plan['amazon'] is not None and error.get('city') not in plan['amazon'])
+        if error['stage'] not in {'collection', 'reconciliation'}:
+            return False
+        batch = error.get('batch', '').lower()
+        if not batch:
+            return not any(names is None or error.get('company') in names
+                           for key, names in plan.items() if key != 'amazon')
+        return batch not in plan or (plan[batch] is not None and error.get('company') not in plan[batch])
+
+    report.update(status='PENDING', collection_attempts=history,
+                  errors=[e for e in report['errors'] if retain(e)], stages={})
+    atomic_json(ROOT/'pipeline_execution.json', report)
+
+
+def stage(name, *, force=False):
     from pipeline_state import atomic_json, attempt, record_error, refresh_run_state, load
     # Strict static integrity runs in CI. Runtime trust checks isolate batch input
     # failures and never depend on a stale derived artifact or optional script.
@@ -165,7 +218,17 @@ def stage(name):
             certify_fallback()
             return False
     if name == 'collect':
-        atomic_json(ROOT/'pipeline_execution.json',{'version':'1.0','status':'PENDING','stages':{},'errors':[]})
+        from collection_freshness import collection_plan, snapshot_matches
+        from pipeline_state import now
+        at = now()
+        plan = dict.fromkeys((*BATCHES, 'amazon')) if force else collection_plan(ROOT, at)
+        if all(scope is not None for scope in plan.values()) and not snapshot_matches(ROOT):
+            raise RuntimeError('Snapshot identity changed, cannot safely recover individual sources')
+        if not plan:
+            print('No eligible collection or recovery for this Rome workday.')
+            return True
+        print('Collection scope:', {b: 'full' if rows is None else sorted(rows) for b, rows in plan.items()})
+        prepare_collection(plan, at)
     else:
         # Scoped execution failures persist until that stage actually succeeds.
         report = load('pipeline_execution.json',{'version':'1.0','stages':{},'errors':[]},ROOT)
@@ -173,11 +236,27 @@ def stage(name):
         report['errors'] = [e for e in report['errors'] if e.get('stage') in keep]
         report['stages'] = {k:v for k,v in report['stages'].items() if k.split(':')[0] in {'collection','reconciliation','amazon'}}
         atomic_json(ROOT/'pipeline_execution.json',report)
-    if name == 'collect':
-        for b in BATCHES: attempt('collection',lambda b=b:invoke("collector","collect_batch",b),batch=b,root=ROOT)
-        for b in BATCHES: attempt('reconciliation',lambda b=b:invoke("reconcile_workday_target_paths","reconcile_batch",b),batch=b,root=ROOT)
     if name in {'collect','amazon'}:
-        attempt('amazon',lambda:invoke("amazon_target_check","main"),company='Amazon',root=ROOT)
+        # Seed the current selection before replacing the inventory. This also
+        # covers the first run after upgrading an existing checkout.
+        from daily_worklist import build_worklist, remember_pending
+        # A failed checkpoint must abort before any network calls or publication.
+        remember_pending(build_worklist(require_all_batches=True))
+    if name == 'collect':
+        from functools import partial
+        for batch in BATCHES:
+            if batch not in plan:
+                continue
+            scope = {} if plan[batch] is None else {'only': plan[batch]}
+            collect = partial(invoke, 'collector', 'collect_batch', batch, **scope)
+            collected = attempt('collection', collect, batch=batch, root=ROOT)
+            if collected is not None:
+                reconcile = partial(invoke, 'reconcile_workday_target_paths', 'reconcile_batch', batch, **scope)
+                attempt('reconciliation', reconcile, batch=batch, root=ROOT)
+    if name == 'amazon' or (name == 'collect' and 'amazon' in plan):
+        cities = plan['amazon'] if name == 'collect' else None
+        args = () if cities is None else (cities,)
+        attempt('amazon',lambda:invoke("amazon_target_check","main",*args),company='Amazon',root=ROOT)
     report = load('pipeline_execution.json',{'stages':{},'errors':[]},ROOT)
     report['status'] = 'COLLECTED'
     atomic_json(ROOT/'pipeline_execution.json',report)
@@ -187,7 +266,7 @@ def stage(name):
     # Maintenance can enrich priority rows, recount inventories and archive CLOSED
     # jobs. Checkpoint their final hashes so a complete collection becomes a no-op.
     attempt('snapshot',lambda:refresh_run_state(ROOT),root=ROOT)
-    attempt('worklist',lambda:invoke('daily_worklist','main'),root=ROOT)
+    invoke('daily_worklist', 'main', True)
     for b in BATCHES: attempt('metrics',lambda b=b:invoke('audit_job_watch','write_batch_metrics',b),batch=b,root=ROOT)
     # Validation failures invalidate certification, not valid collection checkpoints.
     attempt('validation',lambda:invoke('validate_job_watch_state','main'),root=ROOT)
@@ -231,15 +310,42 @@ def reset_generated_checkout():
     git('reset','--hard','origin/main')
 
 
+def publish_collection(name, files):
+    """Retry the same result on Git contention without repeating HTTP calls."""
+    git('add', '--', *files)
+    if not git('diff', '--cached', '--name-only'):
+        print('No generated changes to publish.')
+        return
+    git('commit', '-m', f'Update Job Watch {name} state')
+    for _ in range(3):
+        git('fetch', 'origin', 'main')
+        remote = git('rev-parse', 'origin/main')
+        if git('merge-base', 'HEAD', remote) == git('rev-parse', 'HEAD'):
+            return  # The remote accepted a push whose response was lost.
+        parent = git('rev-parse', 'HEAD^')
+        if parent != remote:
+            changes = git('diff', '--name-only', parent, remote).splitlines()
+            if git('merge-base', parent, remote) != parent or any(
+                path not in {'.job_watch_run', '.job_watch_manual_run', '.amazon_priority_run'}
+                and not path.startswith('.job_watch_bridge/requests/') for path in changes
+            ):
+                raise SystemExit('Collection inputs changed on main. Checkpoint retained for recovery.')
+            # Only queued trigger files changed. Replay exactly one local commit.
+            git('rebase', '--onto', remote, parent)
+        if subprocess.run(['git', 'push', 'origin', 'HEAD:main'], cwd=ROOT).returncode == 0:
+            return
+    git('fetch', 'origin', 'main')
+    if git('merge-base', 'HEAD', 'origin/main') != git('rev-parse', 'HEAD'):
+        raise SystemExit('Collection publication failed after three push attempts.')
+
+
 def publish(name):
     files = list(DERIVED) + REGISTRIES + ['job_watch_run_state.json'] + [f'current_jobs_{b}.json' for b in BATCHES] + list(str(p.relative_to(ROOT)) for p in (ROOT/'archive').glob('*.jsonl'))
     files = [f for f in files if (ROOT/f).exists() or git('ls-files',f)]
+    if name in {'collect','amazon'}:
+        return publish_collection(name, files + ['amazon_target_check.json'])
     if git('ls-files','daily_updates.json'):
         files += ['daily_updates.json']
-    if name in {'collect','amazon'}:
-        files += ['amazon_target_check.json','job_watch_run_state.json']
-    if name == 'collect':
-        files += [f'current_jobs_{b}.json' for b in BATCHES]
     # Keep the uncommitted input patch across retries, then revalidate against latest sources.
     pending_path = ROOT/'.pending_daily_updates.json' if (ROOT/'.pending_daily_updates.json').exists() else ROOT/'daily_updates.json'
     pending = pending_path.read_bytes() if pending_path.exists() else None
@@ -279,7 +385,6 @@ def main():
         migrate(ROOT)
         return
     if args.publish:
-        import os
         if os.environ.get('GITHUB_ACTIONS') != 'true' or os.environ.get('GITHUB_REF') != 'refs/heads/main':
             raise SystemExit('--publish is restricted to GitHub Actions on main')
         if git('status','--porcelain'):
@@ -291,7 +396,14 @@ def main():
             git('fetch','origin','main')
             git('reset','--hard','origin/main')
             if patch_bytes is not None: (ROOT/'daily_updates.json').write_bytes(patch_bytes)
-        ok = project_state() if args.stage == 'project' else stage(args.stage)
+        force = False
+        if args.publish and args.stage == 'collect':
+            request = published_collection_request()
+            if request == 'skip':
+                print('Collection no longer due after checkout')
+                return
+            force = request == 'force'
+        ok = project_state() if args.stage == 'project' else stage(args.stage, force=force)
         if args.publish:
             # Recovery must preserve the consumed command too, not only derived outputs.
             if patch_bytes is not None:

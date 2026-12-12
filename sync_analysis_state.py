@@ -599,6 +599,10 @@ def project_batch(batch: str, root=None, *, memory_override=None, at=None) -> di
         if matching(technical, rec):
             rec['jd_fetch'] = technical
         rec['worker_eligible'] = bool(rec['needs_analysis'] and eligible(technical, rec, at or now()))
+        rec['daily_pending'] = bool(
+            rec['needs_analysis'] and fingerprint and
+            effective.get(key, {}).get('daily_pending_fingerprint') == fingerprint
+        )
         records[key] = rec
 
     for key, job in current_all.items():
@@ -633,7 +637,11 @@ def project_batch(batch: str, root=None, *, memory_override=None, at=None) -> di
     surfaced = [r for r in reportable if r.get("surfaced_at")]
 
     queue_records = [queue_row(key, rec) for key, rec in pending_records if rec['worker_eligible']]
-    queue_records.sort(key=queue_sort_key)
+    # Keep the existing ranking within each group, including employer priority.
+    queue_records.sort(key=lambda row: (
+        not records[row['job_key']]['daily_pending'],
+        queue_sort_key(row),
+    ))
 
     payload = {
         "version": "2.0",
