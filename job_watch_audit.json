@@ -4,51 +4,51 @@
   "batches": {
     "JW1": {
       "batch": "JW1",
-      "source_generated_at": "2026-12-12T11:51:43Z",
+      "source_generated_at": "2026-12-12T12:00:59Z",
       "company_ats_coverage": {
-        "VERIFIED": 23,
-        "PARTIAL": 25,
-        "FAILED": 8,
+        "VERIFIED": 24,
+        "PARTIAL": 26,
+        "FAILED": 6,
         "NOT_CHECKED": 0
       },
       "vacancy_analysis_coverage": {
-        "base_extracted_open": 243,
+        "base_extracted_open": 241,
         "priority_overlay_open": 0,
-        "extracted_open": 243,
-        "state_records_open": 243,
+        "extracted_open": 241,
+        "state_records_open": 241,
         "analyzed_current": 220,
-        "hard_rule_analyzed": 95,
-        "semantic_analyzed": 125,
-        "pending_analysis": 23,
-        "queue_pending": 22,
+        "hard_rule_analyzed": 94,
+        "semantic_analyzed": 126,
+        "pending_analysis": 21,
+        "queue_pending": 20,
         "jd_retry_deferred": 0,
         "jd_unavailable": 1,
-        "analysis_pct": 90.53,
-        "actionable_delta_open": 10,
+        "analysis_pct": 91.29,
+        "actionable_delta_open": 5,
         "actionable_delta_analyzed": 5,
-        "actionable_delta_pending": 5,
-        "historical_backlog_remaining": 18,
+        "actionable_delta_pending": 0,
+        "historical_backlog_remaining": 21,
         "explicit_user_review_open": 1,
         "applied_open": 0,
         "not_interested_open": 3,
         "guarded_never_reviewed_open": 0,
-        "never_reviewed_open": 23,
-        "never_surfaced_pending": 23,
+        "never_reviewed_open": 21,
+        "never_surfaced_pending": 21,
         "reportable_above_threshold_or_priority": 11,
         "surfaced_ever_current": 7,
         "actionable_reportable": 4,
         "actionable_surfaced": 0
       },
       "partial_remediation": {
-        "count": 25,
-        "full_mapping_but_partial": 5,
+        "count": 26,
+        "full_mapping_but_partial": 6,
         "companies": [
           {
             "company": "Allianz",
             "mapping_level": "FULL",
             "ats_family": "Branded global careers search (dynamic; vendor not independently confirmed)",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 576295 bytes) but no safe exhaustive collector is implemented yet for Branded global careers search (dynamic; vendor not independently confirmed); retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 576137 bytes) but no safe exhaustive collector is implemented yet for Branded global careers search (dynamic; vendor not independently confirmed); retained 0 validated observed jobs",
             "source_url": "https://careers.allianz.com/global/en/search-results",
             "priority_full_mapping": true
           },
@@ -71,12 +71,21 @@
             "priority_full_mapping": true
           },
           {
-            "company": "ING Italia",
+            "company": "Fiserv",
             "mapping_level": "FULL",
             "ats_family": "Workday",
             "collector": "workday_cxs_metadata",
-            "reason": "429 Client Error: Too Many Requests for url: https://ing.wd3.myworkdayjobs.com/wday/cxs/ing/ICSGBLCOR/jobs",
-            "source_url": "https://ing.wd3.myworkdayjobs.com/wday/cxs/ing/ICSGBLCOR/jobs",
+            "reason": "429 Client Error: Too Many Requests for url: https://fiserv.wd5.myworkdayjobs.com/wday/cxs/fiserv/EXT/jobs",
+            "source_url": "https://fiserv.wd5.myworkdayjobs.com/wday/cxs/fiserv/EXT/jobs",
+            "priority_full_mapping": true
+          },
+          {
+            "company": "Howden",
+            "mapping_level": "FULL",
+            "ats_family": "Workday",
+            "collector": "workday_cxs_metadata",
+            "reason": "429 Client Error: Too Many Requests for url: https://hyperiongrp.wd3.myworkdayjobs.com/wday/cxs/hyperiongrp/Hyperion_External/jobs",
+            "source_url": "https://hyperiongrp.wd3.myworkdayjobs.com/wday/cxs/hyperiongrp/Hyperion_External/jobs",
             "priority_full_mapping": true
           },
           {
@@ -102,7 +111,7 @@
             "mapping_level": "STRONG",
             "ats_family": "Custom global careers platform; ATS backend unresolved",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 611545 bytes) but no safe exhaustive collector is implemented yet for Custom global careers platform; ATS backend unresolved; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 611547 bytes) but no safe exhaustive collector is implemented yet for Custom global careers platform; ATS backend unresolved; retained 0 validated observed jobs",
             "source_url": "https://jobs.axa.com/",
             "priority_full_mapping": false
           },
@@ -111,7 +120,7 @@
             "mapping_level": "PARTIAL",
             "ats_family": "Official corporate careers content; vacancy ATS/inventory unresolved",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 83436 bytes) but no safe exhaustive collector is implemented yet for Official corporate careers content; vacancy ATS/inventory unresolved; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 83437 bytes) but no safe exhaustive collector is implemented yet for Official corporate careers content; vacancy ATS/inventory unresolved; retained 0 validated observed jobs",
             "source_url": "https://www.bancamediolanum.it/corporate/careers",
             "priority_full_mapping": false
           },
@@ -174,7 +183,7 @@
             "mapping_level": "STRONG",
             "ats_family": "Custom corporate open-positions list",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 193709 bytes) but no safe exhaustive collector is implemented yet for Custom corporate open-positions list; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory was attempted but returned HTTP 403; no exhaustive parser for Custom corporate open-positions list; retained 0 validated observed jobs",
             "source_url": "https://www.mediobanca.com/en/work-with-us/open-positions.html",
             "priority_full_mapping": false
           },
@@ -183,7 +192,7 @@
             "mapping_level": "STRONG",
             "ats_family": "Avature",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 106216 bytes) but no safe exhaustive collector is implemented yet for Avature; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 106224 bytes) but no safe exhaustive collector is implemented yet for Avature; retained 0 validated observed jobs",
             "source_url": "https://www.metlifecareers.com/en_US/ml/SearchJobs",
             "priority_full_mapping": false
           },
@@ -264,7 +273,7 @@
             "mapping_level": "PARTIAL",
             "ats_family": "SAP SuccessFactors Recruiting / official legacy recruiting search and dynamic widget",
             "collector": "worldline_sf_official_recruiting_partial_validated_details_v1",
-            "reason": "Worldline corporate list shows 65 postings, but public recruiting API declares 175 records and returned 145 distinct IDs in 175 rows; publisher scope/order cannot be reconciled. Retained 10 Milan/Rome official detail-verified requisitions only.",
+            "reason": "Worldline corporate list shows 65 postings, but public recruiting API declares 175 records and returned 120 distinct IDs in 175 rows; publisher scope/order cannot be reconciled. Retained 9 Milan/Rome official detail-verified requisitions only.",
             "source_url": "https://jobs.worldline.com/viewalljobs/",
             "priority_full_mapping": false
           }
@@ -276,7 +285,7 @@
         "state_reconciliation": true,
         "analysis_complete": false,
         "reporting_reconciliation": false,
-        "actionable_delta_complete": false,
+        "actionable_delta_complete": true,
         "actionable_reporting_reconciliation": false,
         "all_companies_attempted": true,
         "no_failed_company_checks": false,
@@ -284,7 +293,7 @@
         "gpt_run_certified": false
       },
       "run_certification": {
-        "run_id": "293cf4284666695e3dd5623b",
+        "run_id": "4bdb68c03e4194cad228364f",
         "autonomous_search_complete": false,
         "priority_check_required": true,
         "priority_check_status": "FAILED",
@@ -298,11 +307,11 @@
     },
     "JW2": {
       "batch": "JW2",
-      "source_generated_at": "2026-12-12T11:54:55Z",
+      "source_generated_at": "2026-12-12T12:04:28Z",
       "company_ats_coverage": {
-        "VERIFIED": 19,
+        "VERIFIED": 20,
         "PARTIAL": 29,
-        "FAILED": 5,
+        "FAILED": 4,
         "NOT_CHECKED": 0
       },
       "vacancy_analysis_coverage": {
@@ -318,10 +327,10 @@
         "jd_retry_deferred": 0,
         "jd_unavailable": 1,
         "analysis_pct": 83.74,
-        "actionable_delta_open": 26,
+        "actionable_delta_open": 14,
         "actionable_delta_analyzed": 14,
-        "actionable_delta_pending": 12,
-        "historical_backlog_remaining": 122,
+        "actionable_delta_pending": 0,
+        "historical_backlog_remaining": 134,
         "explicit_user_review_open": 7,
         "applied_open": 2,
         "not_interested_open": 28,
@@ -335,14 +344,14 @@
       },
       "partial_remediation": {
         "count": 29,
-        "full_mapping_but_partial": 5,
+        "full_mapping_but_partial": 4,
         "companies": [
           {
             "company": "Bolt",
             "mapping_level": "FULL",
             "ats_family": "Greenhouse-backed custom Bolt careers front-end",
             "collector": "bolt_paginated_positions_inventory_v18",
-            "reason": "11 Bolt role link(s) disappeared between inventory enumeration and detail verification; remaining official inventory was processed.",
+            "reason": "10 Bolt role link(s) disappeared between inventory enumeration and detail verification; remaining official inventory was processed.",
             "source_url": "https://bolt.eu/en/careers/positions/",
             "priority_full_mapping": true
           },
@@ -353,15 +362,6 @@
             "collector": "collect_successfactors",
             "reason": "NotCheckable: Evidenced SuccessFactors search page has no reconcilable inventory total; retained 0 validated observed jobs",
             "source_url": "https://jobs.capgemini.com/viewalljobs/",
-            "priority_full_mapping": true
-          },
-          {
-            "company": "Cisco",
-            "mapping_level": "FULL",
-            "ats_family": "Workday",
-            "collector": "workday_cxs_metadata",
-            "reason": "429 Client Error: Too Many Requests for url: https://cisco.wd5.myworkdayjobs.com/wday/cxs/cisco/Cisco_Careers/jobs",
-            "source_url": "https://cisco.wd5.myworkdayjobs.com/wday/cxs/cisco/Cisco_Careers/jobs",
             "priority_full_mapping": true
           },
           {
@@ -405,7 +405,7 @@
             "mapping_level": "PARTIAL",
             "ats_family": "Avature (white-label Bain career flow)",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 151925 bytes) but no safe exhaustive collector is implemented yet for Avature (white-label Bain career flow); retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 151775 bytes) but no safe exhaustive collector is implemented yet for Avature (white-label Bain career flow); retained 0 validated observed jobs",
             "source_url": "https://www.bain.com/careers/find-a-role/",
             "priority_full_mapping": false
           },
@@ -450,7 +450,7 @@
             "mapping_level": "PARTIAL",
             "ats_family": "Avature",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 78489 bytes) but no safe exhaustive collector is implemented yet for Avature; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 78471 bytes) but no safe exhaustive collector is implemented yet for Avature; retained 0 validated observed jobs",
             "source_url": "https://deloittecm.avature.net/en_US/careers/SearchJobs/",
             "priority_full_mapping": false
           },
@@ -459,7 +459,7 @@
             "mapping_level": "STRONG",
             "ats_family": "Expedia Group custom career front-end (backend not independently confirmed)",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 100734 bytes) but no safe exhaustive collector is implemented yet for Expedia Group custom career front-end (backend not independently confirmed); retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory was attempted but returned HTTP 403; no exhaustive parser for Expedia Group custom career front-end (backend not independently confirmed); retained 0 validated observed jobs",
             "source_url": "https://careers.expediagroup.com/jobs/",
             "priority_full_mapping": false
           },
@@ -477,7 +477,7 @@
             "mapping_level": "STRONG",
             "ats_family": "Google Careers custom platform",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 1437018 bytes) but no safe exhaustive collector is implemented yet for Google Careers custom platform; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 1437019 bytes) but no safe exhaustive collector is implemented yet for Google Careers custom platform; retained 0 validated observed jobs",
             "source_url": "https://www.google.com/about/careers/applications/jobs/results/",
             "priority_full_mapping": false
           },
@@ -513,7 +513,7 @@
             "mapping_level": "STRONG",
             "ats_family": "SAP SuccessFactors backend + Microsoft custom candidate portal",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 683749 bytes) but no safe exhaustive collector is implemented yet for SAP SuccessFactors backend + Microsoft custom candidate portal; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 683728 bytes) but no safe exhaustive collector is implemented yet for SAP SuccessFactors backend + Microsoft custom candidate portal; retained 0 validated observed jobs",
             "source_url": "https://apply.careers.microsoft.com/careers",
             "priority_full_mapping": false
           },
@@ -536,11 +536,20 @@
             "priority_full_mapping": false
           },
           {
+            "company": "Prometeia",
+            "mapping_level": "STRONG",
+            "ats_family": "Workday",
+            "collector": "workday_cxs_metadata",
+            "reason": "429 Client Error: Too Many Requests for url: https://prometeia.wd3.myworkdayjobs.com/wday/cxs/prometeia/Prometeia_External_Career_Portal/jobs",
+            "source_url": "https://prometeia.wd3.myworkdayjobs.com/wday/cxs/prometeia/Prometeia_External_Career_Portal/jobs",
+            "priority_full_mapping": false
+          },
+          {
             "company": "PwC / Strategy&",
             "mapping_level": "STRONG",
             "ats_family": "Phenom career front-end (application backend not independently revalidated)",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 168215 bytes) but no safe exhaustive collector is implemented yet for Phenom career front-end (application backend not independently revalidated); retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 167460 bytes) but no safe exhaustive collector is implemented yet for Phenom career front-end (application backend not independently revalidated); retained 0 validated observed jobs",
             "source_url": "https://jobs-it.pwc.com/it/en/search-results",
             "priority_full_mapping": false
           },
@@ -606,7 +615,7 @@
         "state_reconciliation": true,
         "analysis_complete": false,
         "reporting_reconciliation": false,
-        "actionable_delta_complete": false,
+        "actionable_delta_complete": true,
         "actionable_reporting_reconciliation": false,
         "all_companies_attempted": true,
         "no_failed_company_checks": false,
@@ -614,7 +623,7 @@
         "gpt_run_certified": false
       },
       "run_certification": {
-        "run_id": "293cf4284666695e3dd5623b",
+        "run_id": "4bdb68c03e4194cad228364f",
         "autonomous_search_complete": false,
         "priority_check_required": true,
         "priority_check_status": "VERIFIED",
@@ -628,38 +637,38 @@
     },
     "JW3": {
       "batch": "JW3",
-      "source_generated_at": "2026-12-12T11:55:08Z",
+      "source_generated_at": "2026-12-12T12:04:41Z",
       "company_ats_coverage": {
-        "VERIFIED": 7,
+        "VERIFIED": 8,
         "PARTIAL": 33,
-        "FAILED": 3,
+        "FAILED": 2,
         "NOT_CHECKED": 0
       },
       "vacancy_analysis_coverage": {
-        "base_extracted_open": 68,
+        "base_extracted_open": 96,
         "priority_overlay_open": 0,
-        "extracted_open": 68,
-        "state_records_open": 68,
-        "analyzed_current": 44,
-        "hard_rule_analyzed": 7,
-        "semantic_analyzed": 37,
-        "pending_analysis": 24,
-        "queue_pending": 22,
+        "extracted_open": 96,
+        "state_records_open": 96,
+        "analyzed_current": 62,
+        "hard_rule_analyzed": 13,
+        "semantic_analyzed": 49,
+        "pending_analysis": 34,
+        "queue_pending": 32,
         "jd_retry_deferred": 0,
         "jd_unavailable": 2,
-        "analysis_pct": 64.71,
+        "analysis_pct": 64.58,
         "actionable_delta_open": 0,
         "actionable_delta_analyzed": 0,
         "actionable_delta_pending": 0,
-        "historical_backlog_remaining": 24,
+        "historical_backlog_remaining": 34,
         "explicit_user_review_open": 0,
-        "applied_open": 2,
-        "not_interested_open": 1,
+        "applied_open": 3,
+        "not_interested_open": 3,
         "guarded_never_reviewed_open": 0,
-        "never_reviewed_open": 24,
-        "never_surfaced_pending": 22,
-        "reportable_above_threshold_or_priority": 0,
-        "surfaced_ever_current": 0,
+        "never_reviewed_open": 34,
+        "never_surfaced_pending": 32,
+        "reportable_above_threshold_or_priority": 1,
+        "surfaced_ever_current": 1,
         "actionable_reportable": 0,
         "actionable_surfaced": 0
       },
@@ -726,7 +735,7 @@
             "mapping_level": "FULL",
             "ats_family": "Avature",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 171960 bytes) but no safe exhaustive collector is implemented yet for Avature; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 171967 bytes) but no safe exhaustive collector is implemented yet for Avature; retained 0 validated observed jobs",
             "source_url": "https://jobs.siemens-energy.com/en_US/jobs/Jobs",
             "priority_full_mapping": true
           },
@@ -771,7 +780,7 @@
             "mapping_level": "PARTIAL",
             "ats_family": "new/migrated enterprise platform (unconfirmed)",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 174063 bytes) but no safe exhaustive collector is implemented yet for new/migrated enterprise platform (unconfirmed); retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 174062 bytes) but no safe exhaustive collector is implemented yet for new/migrated enterprise platform (unconfirmed); retained 0 validated observed jobs",
             "source_url": "https://www.autostrade.it/it/persone/entra-nel-team",
             "priority_full_mapping": false
           },
@@ -780,7 +789,7 @@
             "mapping_level": "PARTIAL",
             "ats_family": "Custom official careers",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 656516 bytes) but no safe exhaustive collector is implemented yet for Custom official careers; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 656518 bytes) but no safe exhaustive collector is implemented yet for Custom official careers; retained 0 validated observed jobs",
             "source_url": "https://www.cellnex.com/talent/job-opportunities/",
             "priority_full_mapping": false
           },
@@ -798,7 +807,7 @@
             "mapping_level": "STRONG",
             "ats_family": "enterprise career portal (vendor unconfirmed)",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 173544 bytes) but no safe exhaustive collector is implemented yet for enterprise career portal (vendor unconfirmed); retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 173545 bytes) but no safe exhaustive collector is implemented yet for enterprise career portal (vendor unconfirmed); retained 0 validated observed jobs",
             "source_url": "https://jobs.enel.com/it_IT/careers/JobOpeningsItaly",
             "priority_full_mapping": false
           },
@@ -888,7 +897,7 @@
             "mapping_level": "STRONG",
             "ats_family": "enterprise global jobs portal (vendor unconfirmed)",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 45402 bytes) but no safe exhaustive collector is implemented yet for enterprise global jobs portal (vendor unconfirmed); retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 45400 bytes) but no safe exhaustive collector is implemented yet for enterprise global jobs portal (vendor unconfirmed); retained 0 validated observed jobs",
             "source_url": "https://jobs.rwe.com/",
             "priority_full_mapping": false
           },
@@ -933,7 +942,7 @@
             "mapping_level": "STRONG",
             "ats_family": "global enterprise career portal",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 5137 bytes) but no safe exhaustive collector is implemented yet for global enterprise career portal; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory was attempted but returned HTTP 403; no exhaustive parser for global enterprise career portal; retained 0 validated observed jobs",
             "source_url": "https://www.shell.com/careers.html",
             "priority_full_mapping": false
           },
@@ -980,7 +989,7 @@
         "gpt_run_certified": false
       },
       "run_certification": {
-        "run_id": "293cf4284666695e3dd5623b",
+        "run_id": "4bdb68c03e4194cad228364f",
         "autonomous_search_complete": false,
         "priority_check_required": false,
         "priority_check_status": "NOT_APPLICABLE",
@@ -994,51 +1003,51 @@
     },
     "JW4": {
       "batch": "JW4",
-      "source_generated_at": "2026-12-12T11:56:19Z",
+      "source_generated_at": "2026-12-12T12:06:02Z",
       "company_ats_coverage": {
         "VERIFIED": 14,
-        "PARTIAL": 29,
-        "FAILED": 12,
+        "PARTIAL": 27,
+        "FAILED": 14,
         "NOT_CHECKED": 0
       },
       "vacancy_analysis_coverage": {
-        "base_extracted_open": 205,
+        "base_extracted_open": 201,
         "priority_overlay_open": 0,
-        "extracted_open": 205,
-        "state_records_open": 205,
-        "analyzed_current": 173,
-        "hard_rule_analyzed": 96,
+        "extracted_open": 201,
+        "state_records_open": 201,
+        "analyzed_current": 172,
+        "hard_rule_analyzed": 95,
         "semantic_analyzed": 77,
-        "pending_analysis": 32,
-        "queue_pending": 32,
+        "pending_analysis": 29,
+        "queue_pending": 29,
         "jd_retry_deferred": 0,
         "jd_unavailable": 0,
-        "analysis_pct": 84.39,
-        "actionable_delta_open": 9,
+        "analysis_pct": 85.57,
+        "actionable_delta_open": 6,
         "actionable_delta_analyzed": 6,
-        "actionable_delta_pending": 3,
+        "actionable_delta_pending": 0,
         "historical_backlog_remaining": 29,
         "explicit_user_review_open": 0,
         "applied_open": 0,
         "not_interested_open": 3,
         "guarded_never_reviewed_open": 0,
-        "never_reviewed_open": 32,
-        "never_surfaced_pending": 31,
+        "never_reviewed_open": 29,
+        "never_surfaced_pending": 28,
         "reportable_above_threshold_or_priority": 14,
         "surfaced_ever_current": 8,
         "actionable_reportable": 6,
         "actionable_surfaced": 0
       },
       "partial_remediation": {
-        "count": 29,
-        "full_mapping_but_partial": 12,
+        "count": 27,
+        "full_mapping_but_partial": 11,
         "companies": [
           {
             "company": "AbbVie",
             "mapping_level": "FULL",
             "ats_family": "Custom AbbVie careers platform; application ATS not conclusively identified",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 425344 bytes) but no safe exhaustive collector is implemented yet for Custom AbbVie careers platform; application ATS not conclusively identified; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 425354 bytes) but no safe exhaustive collector is implemented yet for Custom AbbVie careers platform; application ATS not conclusively identified; retained 0 validated observed jobs",
             "source_url": "https://careers.abbvie.com/en/jobs",
             "priority_full_mapping": true
           },
@@ -1047,7 +1056,7 @@
             "mapping_level": "FULL",
             "ats_family": "Custom AstraZeneca careers frontend; application ATS not conclusively identified",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 245482 bytes) but no safe exhaustive collector is implemented yet for Custom AstraZeneca careers frontend; application ATS not conclusively identified; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 244321 bytes) but no safe exhaustive collector is implemented yet for Custom AstraZeneca careers frontend; application ATS not conclusively identified; retained 0 validated observed jobs",
             "source_url": "https://careers.astrazeneca.com/search-jobs/",
             "priority_full_mapping": true
           },
@@ -1092,7 +1101,7 @@
             "mapping_level": "FULL",
             "ats_family": "Custom LVMH group careers platform",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 2433964 bytes) but no safe exhaustive collector is implemented yet for Custom LVMH group careers platform; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory was attempted but returned HTTP 403; no exhaustive parser for Custom LVMH group careers platform; retained 0 validated observed jobs",
             "source_url": "https://www.lvmh.com/en/join-us/our-job-offers",
             "priority_full_mapping": true
           },
@@ -1112,15 +1121,6 @@
             "collector": "probe_official_inventory",
             "reason": "NotCheckable: Official inventory was attempted but returned HTTP 403; no exhaustive parser for Custom Nestlé careers platform; application ATS not conclusively identified; retained 0 validated observed jobs",
             "source_url": "https://www.nestle.it/jobs/search-jobs",
-            "priority_full_mapping": true
-          },
-          {
-            "company": "Nike",
-            "mapping_level": "FULL",
-            "ats_family": "Workday CXS",
-            "collector": "workday_cxs_metadata",
-            "reason": "429 Client Error: Too Many Requests for url: https://nike.wd1.myworkdayjobs.com/wday/cxs/nike/nke/jobs",
-            "source_url": "https://nike.wd1.myworkdayjobs.com/wday/cxs/nike/nke/jobs",
             "priority_full_mapping": true
           },
           {
@@ -1155,7 +1155,7 @@
             "mapping_level": "PARTIAL",
             "ats_family": "Custom Coca-Cola HBC career search; application ATS not conclusively identified",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 1930 bytes) but no safe exhaustive collector is implemented yet for Custom Coca-Cola HBC career search; application ATS not conclusively identified; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 1926 bytes) but no safe exhaustive collector is implemented yet for Custom Coca-Cola HBC career search; application ATS not conclusively identified; retained 0 validated observed jobs",
             "source_url": "https://it.coca-colahellenic.com/en/working-with-us/search-and-apply",
             "priority_full_mapping": false
           },
@@ -1209,7 +1209,7 @@
             "mapping_level": "STRONG",
             "ats_family": "Eightfold.ai (PCS)",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 222751 bytes) but no safe exhaustive collector is implemented yet for Eightfold.ai (PCS); retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 221091 bytes) but no safe exhaustive collector is implemented yet for Eightfold.ai (PCS); retained 0 validated observed jobs",
             "source_url": "https://careers.kering.com/careers",
             "priority_full_mapping": false
           },
@@ -1218,7 +1218,7 @@
             "mapping_level": "STRONG",
             "ats_family": "Custom Kraft Heinz careers frontend; application backend not conclusively identified",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 13261 bytes) but no safe exhaustive collector is implemented yet for Custom Kraft Heinz careers frontend; application backend not conclusively identified; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 13273 bytes) but no safe exhaustive collector is implemented yet for Custom Kraft Heinz careers frontend; application backend not conclusively identified; retained 0 validated observed jobs",
             "source_url": "https://careers.kraftheinz.com/",
             "priority_full_mapping": false
           },
@@ -1250,15 +1250,6 @@
             "priority_full_mapping": false
           },
           {
-            "company": "MSD",
-            "mapping_level": "STRONG",
-            "ats_family": "Custom MSD careers frontend + Workday backend",
-            "collector": "workday_cxs_metadata",
-            "reason": "429 Client Error: Too Many Requests for url: https://msd.wd5.myworkdayjobs.com/wday/cxs/msd/SearchJobs/jobs",
-            "source_url": "https://msd.wd5.myworkdayjobs.com/wday/cxs/msd/SearchJobs/jobs",
-            "priority_full_mapping": false
-          },
-          {
             "company": "Opella",
             "mapping_level": "PARTIAL",
             "ats_family": "Custom official careers / Workday frontend",
@@ -1281,7 +1272,7 @@
             "mapping_level": "STRONG",
             "ats_family": "Phenom career frontend + SAP SuccessFactors Recruiting/Onboarding",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 304516 bytes) but no safe exhaustive collector is implemented yet for Phenom career frontend + SAP SuccessFactors Recruiting/Onboarding; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 281540 bytes) but no safe exhaustive collector is implemented yet for Phenom career frontend + SAP SuccessFactors Recruiting/Onboarding; retained 0 validated observed jobs",
             "source_url": "https://join.pmicareers.com/it/it/search-results",
             "priority_full_mapping": false
           },
@@ -1290,7 +1281,7 @@
             "mapping_level": "STRONG",
             "ats_family": "Custom/Radancy-style P&G careers frontend; application ATS not conclusively identified",
             "collector": "probe_official_inventory",
-            "reason": "NotCheckable: Official inventory is reachable (200, 286329 bytes) but no safe exhaustive collector is implemented yet for Custom/Radancy-style P&G careers frontend; application ATS not conclusively identified; retained 0 validated observed jobs",
+            "reason": "NotCheckable: Official inventory is reachable (200, 269522 bytes) but no safe exhaustive collector is implemented yet for Custom/Radancy-style P&G careers frontend; application ATS not conclusively identified; retained 0 validated observed jobs",
             "source_url": "https://www.pgcareers.com/global/en/search-results/",
             "priority_full_mapping": false
           }
@@ -1302,7 +1293,7 @@
         "state_reconciliation": true,
         "analysis_complete": false,
         "reporting_reconciliation": false,
-        "actionable_delta_complete": false,
+        "actionable_delta_complete": true,
         "actionable_reporting_reconciliation": false,
         "all_companies_attempted": true,
         "no_failed_company_checks": false,
@@ -1310,7 +1301,7 @@
         "gpt_run_certified": false
       },
       "run_certification": {
-        "run_id": "293cf4284666695e3dd5623b",
+        "run_id": "4bdb68c03e4194cad228364f",
         "autonomous_search_complete": false,
         "priority_check_required": false,
         "priority_check_status": "NOT_APPLICABLE",
