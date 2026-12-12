@@ -87,15 +87,27 @@ or a later user choice changes memory. Reusing an ID with different content is r
 Old pilot/manual request files with a matching remote receipt are checkpointed history,
 not proof that another Worker is currently in flight. In particular, PARTIAL request
 files may remain intentionally while their residual JD retries or review drafts are still
-useful. The Worker blocks only for a genuinely uncheckpointed request or an Actions
-execution that is actually still pending/running; it must not stop merely because the
-request directory is non-empty.
+useful. The Worker blocks on a queued or running Actions execution or on a recently attempted publication whose outcome is still uncertain. A failed run before publication or an explicitly rejected push can be treated as closed after checking its run outcome. Historical request files remain available for audit.
 
 Correct a residual review with a NEW select/snapshot and NEW apply request ID. An apply
 changes its memory snapshot, so the original snapshot cannot simply be reused for the
 residual. Preserve and explicitly revalidate earlier judgments; never replace hashes
 blindly. The Worker reconciles and deletes older partial requests only after all their
 residuals have been validly resolved. Receipts do not authorize overwriting newer choices.
+
+### Richieste storiche riconciliate il 12 dicembre 2026
+
+Le sette run qui sotto sono concluse. Cinque sono fallite prima dello step di pubblicazione. Nelle due che hanno raggiunto il push, GitHub ha respinto l'aggiornamento di main e il commit tentato non risultava antenato del remoto. Le ricevute mancano perché questi tentativi non sono stati pubblicati. Conservare i file come storico senza bloccare nuovi SELECT. La coda derivata da main mantiene eleggibili le revisioni tuttora in attesa.
+
+| Richiesta | Esito verificato |
+| --- | --- |
+| `manual-20261130-2301-jw4-select10` | Errore prima del push · [Run](https://github.com/giacodmr/job-watch-milano/actions/runs/46522664830) |
+| `manual-20261017-1136-r10-jw4-apply-p02` | Errore prima del push · [Run](https://github.com/giacodmr/job-watch-milano/actions/runs/39021993998) |
+| `manual-20261202-2203-jw2-apply16` | Push respinto · [Run](https://github.com/giacodmr/job-watch-milano/actions/runs/46969996044) |
+| `manual-20261119-2335-jw2-select20` | Errore prima del push · [Run](https://github.com/giacodmr/job-watch-milano/actions/runs/44629819776) |
+| `manual-20261116-2232-jw2-apply10` | Errore prima del push · [Run](https://github.com/giacodmr/job-watch-milano/actions/runs/43961155574) |
+| `manual-20261029-2205-jw4-apply-d` | Errore prima del push · [Run](https://github.com/giacodmr/job-watch-milano/actions/runs/40952836788) |
+| `jw-20261103-jw1-select20-1023` | Push respinto · [Run](https://github.com/giacodmr/job-watch-milano/actions/runs/41615755584) |
 
 ## Finite technical JD retry
 
