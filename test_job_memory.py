@@ -180,6 +180,35 @@ class MemoryTests(unittest.TestCase):
         self.assertNotIn('daily_pending_fingerprint', load_memory('jw3', self.root)['records']['JW3::3'])
         self.assertEqual(work['summary']['full_semantic_pending'], 25)
 
+    def test_daily_revision_precedes_new_backlog_and_respects_user_choice(self):
+        daily.remember_pending(daily.build_worklist())
+        inventory = self.f.get('current_jobs_jw3.json')
+        inventory['companies'][0]['jobs'][0]['status'] = 'STILL_OPEN'
+        self.f.put('current_jobs_jw3.json', inventory)
+        for index in range(2, 25):
+            self.add_job(sid=str(index))
+        queue = sync.project_batch('jw3', self.root)['queue']
+        self.assertEqual(queue[0]['job_key'], 'JW3::1')
+        self.assertEqual(len(queue), len({row['job_key'] for row in queue}))
+        self.memory(user={'decision':'APPLIED','decided_at':'2026-10-04'})
+        self.assertFalse(self.rec()['daily_pending'])
+        self.assertNotIn('JW3::1', [row['job_key'] for row in sync.project_batch('jw3', self.root)['queue']])
+
+    def test_failed_daily_checkpoint_stops_before_inventory_replacement(self):
+        import job_watch
+        inventory = self.root / 'current_jobs_jw3.json'
+        original = inventory.read_bytes()
+        with patch.object(daily, 'remember_pending', side_effect=ValueError('checkpoint failed')), \
+             patch.object(collector, 'collect_batch') as collect, \
+             patch('amazon_target_check.main') as amazon:
+            for stage in ('collect', 'amazon'):
+                with self.assertRaisesRegex(ValueError, 'checkpoint failed'):
+                    job_watch.stage(stage)
+            collect.assert_not_called()
+            amazon.assert_not_called()
+        self.assertEqual(inventory.read_bytes(), original)
+        self.assertEqual(daily.build_worklist()['summary']['daily_semantic_pending'], 1)
+
     def test_batch_isolation_worker_commit_and_replay(self):
         for b in ps.BATCHES:
             if b!='jw3':self.add_job(b=b)

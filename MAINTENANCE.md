@@ -2,7 +2,9 @@
 
 `current_jobs_jw*.json` è lo stato ufficiale corrente in perimetro; `job_memory_jw*.json` conserva semantic/user/surfacing. Queue e analysis sono funzioni in memoria. `daily_worklist.json` è una proiezione piccola. JD recuperate just-in-time, senza cache versionata. `archive/vacancies_YYYY_MM.jsonl` contiene soltanto metadata storici compatti e non viene letto da collection, worker, Daily o certification.
 
-La memoria conserva anche il fingerprint delle revisioni ammesse alla valutazione Daily. Una revisione ancora aperta e pendente mantiene la priorità quando il Collector la riclassifica come `STILL_OPEN`. Con copertura incerta resta in memoria e torna nella worklist quando è nuovamente verificata aperta. Una review valida o una scelta utente che sopprime l'annuncio la esclude dalla valutazione ordinaria. La chiusura verificata rimuove il marker. Il limite Daily continua a valere e il resto della coda rimane disponibile al Worker.
+La memoria conserva anche il fingerprint delle revisioni ammesse alla valutazione Daily. Una revisione ancora aperta e pendente mantiene la priorità quando il Collector la riclassifica come `STILL_OPEN`. Con copertura incerta resta in memoria e torna nella worklist quando è nuovamente verificata aperta. Una review valida o una scelta utente che sopprime l'annuncio la esclude dalla valutazione ordinaria. La chiusura verificata rimuove il marker. Il Worker esamina prima le revisioni pendenti della Daily e poi il resto della coda, applicando le priorità ordinarie in ciascun gruppo.
+
+Prima di aggiornare gli inventari, i comandi `collect` e `amazon` richiedono la lettura di tutti i batch e il salvataggio dei pendenti. Se questa operazione fallisce, verificare l'integrità delle memorie e riprovare dopo il ripristino. Il controllo precede le richieste alle fonti.
 
 La configurazione `companies_job_watch_v2.json` contiene `allowed_locations`. Le vecchie indicazioni descrittive `locations` non autorizzano London/Luxembourg. Per abilitarle modifica esplicitamente l'allowlist della società canonica; nessuna categoria CORE/SELECTIVE/TIER governa il filtro.
 

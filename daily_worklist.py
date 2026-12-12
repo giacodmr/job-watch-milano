@@ -36,7 +36,7 @@ def action_reason(rec, at=None, rules=None):
     except (KeyError,TypeError,ValueError): pass
     return None
 
-def build_worklist(backlog_limit=None, at=None):
+def build_worklist(backlog_limit=None, at=None, *, require_all_batches=False):
     from sync_analysis_state import hard_exclusion_reason, project_batch
     rules = load('job_watch_rules.json', {})
     token = snapshot(ROOT)
@@ -52,6 +52,8 @@ def build_worklist(backlog_limit=None, at=None):
             state = project_batch(batch, ROOT, at=at)
         except (ValueError,OSError,KeyError,TypeError) as exc:
             record_error('BATCH_ERROR','worklist','MEMORY_UNAVAILABLE',exc,root=ROOT,batch=batch.upper())
+            if require_all_batches:
+                raise
             continue
         pending += state['summary']['pending_analysis']
         processable += len(state['queue'])
@@ -106,7 +108,9 @@ def remember_pending(payload):
 
     selected = {batch: [] for batch in BATCHES}
     for row in payload['records']:
-        if row['needs_semantic_review'] and row.get('fingerprint') and not row.get('technical_status'):
+        if row['needs_semantic_review'] and not row.get('technical_status'):
+            if not row.get('fingerprint'):
+                raise ValueError('Cannot preserve a Daily candidate without a fingerprint')
             selected[row['batch'].lower()].append(row)
     writes = {}
     for batch, rows in selected.items():
