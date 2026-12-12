@@ -22,7 +22,7 @@ Nessun budget persistente per notte: 40 è soltanto il massimo teorico 2 × 20. 
 
 La directory `.job_watch_bridge/requests/` può contenere request storiche pilot/manual già checkpointate. Questo è normale: in particolare una request `PARTIAL` può restare per conservare retry JD o bozze residue. La sola presenza di file nella directory non significa che un altro Worker sia attivo.
 
-Una lavorazione è da considerare realmente «in volo» solo se manca un receipt/checkpoint remoto coerente oppure se la relativa esecuzione GitHub Actions è effettivamente pending/running. Le request checkpointate vanno riconciliate; non vanno cancellate alla cieca e non devono bloccare un nuovo SELECT eleggibile.
+Il Worker si ferma per una run attiva o accodata oppure per una pubblicazione recente il cui esito resta incerto dopo il controllo del checkpoint. Una run fallita prima del push o un push esplicitamente respinto sono esiti conclusi. Conserva le richieste storiche e le bozze residue. Vedi le riconciliazioni documentate in `JOB_WATCH_BRIDGE.md`.
 
 ## Retry tecnico JD
 
@@ -34,7 +34,16 @@ Le autorità restano `current_jobs_jw1..4.json` e `job_memory_jw1..4.json`; `dai
 
 ## Prompt permanente — Job Watch Worker
 
-Usa come fonte canonica `CHATGPT_WORKER_PROMPT.txt`. In sintesi: branch operativo `main`; preflight su `worker_snapshot_ready`, non su `recovery_needed`; riconcilia request/receipt; non scambiare coverage debt o vecchie PARTIAL checkpointate per lavorazioni attive; massimo 20 tentativi/run normalmente 10+10; SELECT v2 con JD complete temporanee; review reali solo per JD riuscite; APPLY atomico; replay idempotenti; nessun surfacing o user decision dal Worker.
+Usa come fonte canonica [`CHATGPT_WORKER_PROMPT.txt`](CHATGPT_WORKER_PROMPT.txt). La ricorrenza esistente mantiene il limite di 20 tentativi e parte dal pacchetto pubblicato in `.job_watch_bridge/ready.json`. Con pacchetto assente o inutilizzabile, usa il SELECT v2 dopo la preflight. Prima di passare al secondo pacchetto verifica il checkpoint remoto del primo.
+
+| Comando in chat | Risultato |
+|---|---|
+| Elabora 10 | Un pacchetto, fino a 10 offerte tentate. |
+| Elabora 20 | Due pacchetti consecutivi, fino a 20 offerte tentate. |
+| Stato coda | Conteggi dello snapshot pubblicato e indicazione della sua freschezza. |
+| Mostrami le offerte interessanti | Segnalazioni con review salvata e link ufficiale, dalla stessa proiezione della Daily. |
+
+I comandi di consultazione non autorizzano scritture, invii o aggiornamenti alle candidature.
 
 ## Prompt permanente — Job Watch Daily
 
