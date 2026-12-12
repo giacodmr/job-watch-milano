@@ -136,3 +136,56 @@ Verifica locale su copia isolata con Python 3.12.16. Superati 45 test mirati.
 Suite offline di 283 test con uno skip per age. Superati preflight, input,
 sync, strict e confronto byte per byte dopo un secondo sync. YAML validato
 localmente. Tempi di dispatch e consegna reale restano da misurare.
+
+## S5 · Monitoraggio in sola lettura
+
+`python job_watch_monitor.py` legge un checkout e restituisce JSON su stdout.
+`--at` accetta un orario ISO con fuso per ripetere lo stesso controllo.
+`--evidence` carica un elenco facoltativo di prove già raccolte.
+`--previous` confronta gli allarmi con il JSON precedente. Una causa
+invariata resta visibile in active_alarms e non produce un nuovo cambio.
+
+| Campo | Prova e interpretazione |
+| --- | --- |
+| expected_slots_rome | Slot nominali del workflow Collector per la sera che precede la Daily |
+| event, run_created | Evento confermato e orario di creazione della run su GitHub |
+| runner_started | Primo log che prova l'avvio del job sul runner |
+| python_started, collection_finished | Log all'inizio e alla fine della raccolta. Il push è una fase separata |
+| published | Ricevuta del push o altra conferma del commit remoto. Indicare commit e checkout locale immutato per verificare snapshot e orari |
+| report_ready, delivered | Evidenza dell'effettiva disponibilità del report e ricevuta del canale utente. Per delivered indicare mode ORDINARY, DEGRADED o UNAVAILABLE |
+| interval_seconds | Differenza tra eventi osservati e in ordine nella stessa traccia |
+| collection, daily | Prima pubblicazione utilizzabile entro le 08:45 e prima Daily utile entro le 09:00 di Roma, incluse le soglie. L'avviso tecnico resta in technical_notices |
+| coverage, sources | Reconciliation tra mapping e inventario. Amazon è esposto per città. Orari di ultimo tentativo e verifica sono quelli già persistiti quando presenti |
+| freshness | Timestamp delle fonti dallo snapshot corrente. Il vecchio generated_at globale dell'audit è esposto solo come dato legacy. Le riscritture dell'audit lo rimuovono |
+| projection | Pendenti e storico separati. I contatori richiedono corrispondenza di snapshot e hash della worklist |
+| active_alarms, alarm_changes | Per causa, fonti interessate e relativo file o ricevuta. Il confronto segnala fonti entrate e rientrate |
+
+Esempio sintetico per `--evidence`
+
+```json
+[
+  {
+    "id": "daily-2026-12-12",
+    "day": "2026-12-12",
+    "report_ready": {"at": "2026-12-12T07:57:00Z", "ref": "example/report"},
+    "delivered": {"at": "2026-12-12T08:00:00Z", "ref": "example/receipt", "mode": "DEGRADED"}
+  }
+]
+```
+
+La Daily risulta puntuale nella sola giornata di esempio. La raccolta rimane
+ignota. Per contare una pubblicazione aggiungere un evento published con
+at, ref, commit e checkout. Una pubblicazione fallita esplicitamente
+documentata va in publication_failure. Ogni riga identifica un tentativo
+o un report tramite id. Per aggiornare una prova, usare lo stesso id e
+ripetere tutti i campi ancora validi. Mantenere separate le run quando
+manca il collegamento tra le loro prove. Il monitor non scarica dati e
+non autentica le ricevute fornite. Verifica localmente il checkout
+pubblicato. Gli input devono provenire da osservazioni attendibili.
+
+Il riepilogo non può dedurre l'orario di un evento assente, l'attesa in
+coda da slot e stato del runner, l'ora del push dalla data del commit
+o la consegna dalla generazione del file. I 14 giorni mantengono il
+denominatore anche se mancano prove. Un giorno con esito ignoto richiede
+evidenza e non viene contato come puntuale. Allarmi di copertura e azioni di
+recupero sono locali. Per ripristinare S5 revertire il commit dedicato.

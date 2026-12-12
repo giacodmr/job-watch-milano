@@ -268,6 +268,9 @@ def write_batch_metrics(batch):
     payload = read_json(ROOT/'job_watch_audit.json',{'version':'2.0','batches':{}})
     payload['version'] = '2.0'
     payload.pop('definition',None)
+    # A legacy global timestamp survives partial rewrites and can be months old.
+    # Use each batch's source_generated_at for collection freshness.
+    payload.pop('generated_at', None)
     payload.setdefault('batches',{})[batch.upper()] = audit_batch(batch,{})
     write_json(ROOT/'job_watch_audit.json',payload)
     return payload['batches'][batch.upper()]
