@@ -41,7 +41,7 @@ Quando il packet contiene `requires_full_jd_review: true` / `guardrail_reason: h
 
 # Worker indipendenti durante la giornata
 
-Ogni worker riceve soltanto un batch di 1–30 vacancy. La selezione è derivata da current + memory del suo batch, con priorità Amazon/Mastercard, NEW/UPDATED, ruoli plausibili, geography e oldest-first. Non dipende dalla Daily né dai file degli altri batch.
+Ogni worker riceve soltanto un batch di 1–30 vacancy. La selezione è derivata da current + memory del suo batch, con precedenza alle revisioni Daily pendenti e, dentro ciascun gruppo, priorità Amazon/Mastercard, NEW/UPDATED, ruoli plausibili, geography e oldest-first. Non dipende dalla Daily né dai file degli altri batch.
 
 ```sh
 python semantic_worker.py select jw3 --limit 20
