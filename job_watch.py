@@ -79,7 +79,8 @@ def apply_updates(locked=False):
                         if older_timestamp(row.get('analyzed_at'), store['records'].get(key,{}).get('semantic',{}).get('analyzed_at')): raise ValueError('Older semantic decision cannot overwrite a newer review')
                         valid, reason = semantic_decision_valid(row,rec)
                         if not valid: raise ValueError(reason)
-                    elif (batch,key) not in allowed or not row.get('surfaced_at') or not row.get('surfaced_status'):
+                    elif ((batch,key) not in allowed or allowed[batch,key]['action'] == 'NEW_CANDIDATE'
+                          or not row.get('surfaced_at') or not row.get('surfaced_status')):
                         raise ValueError('Incomplete surfaced history')
                     record = store['records'].setdefault(key, {})
                     record['identity'] = {f:rec[f] for f in IDENTITY_FIELDS if rec.get(f) is not None}

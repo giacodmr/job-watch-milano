@@ -90,6 +90,11 @@ def build_worklist(backlog_limit=None, at=None, *, require_all_batches=False):
     selection_pool.sort(key=lambda r:(not r.get('daily_pending'),queue_sort_key(r),r['batch'],r['job_key']))
     eligible = {(r['batch'],r['job_key']) for r in selection_pool[:max(0,limit)]}
     selected = [r for r in candidates if (r['batch'],r['job_key']) in eligible]
+    # Active choices remain visible even when their review is outside today's cohort.
+    for row in candidates:
+        if (row['action'] in {'INTERESTED', 'TO_REVIEW'}
+                and (row['batch'], row['job_key']) not in eligible):
+            records.append({**row, 'review_deferred': True})
     records.extend(selected)
     ranks={'NEW_INTERESTING':0,'INTERESTED':1,'TO_REVIEW':2,'REMINDER':3,'NEW_CANDIDATE':4}
     records.sort(key=lambda r:(ranks[r['action']],not r.get('priority_company'),r['batch'],r['job_key']))
@@ -108,7 +113,7 @@ def remember_pending(payload):
 
     selected = {batch: [] for batch in BATCHES}
     for row in payload['records']:
-        if row['needs_semantic_review'] and not row.get('technical_status'):
+        if row['needs_semantic_review'] and not row.get('technical_status') and not row.get('review_deferred'):
             if not row.get('fingerprint'):
                 raise ValueError('Cannot preserve a Daily candidate without a fingerprint')
             selected[row['batch'].lower()].append(row)

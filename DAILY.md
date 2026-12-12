@@ -2,6 +2,18 @@
 
 Le business rule canoniche restano in `job_watch_rules.json`. La Daily legge soltanto quel file, `daily_worklist.json` e il riepilogo health. Non caricare inventory, memoria integrale, archivio o JD complete nel contesto della chat.
 
+## Decisione delle 09:00 Europe/Rome
+
+Usa un solo commit di main. Esegui `python daily_report.py` in lettura sul checkout o applica la stessa regola ai tre file autorizzati. Confronta snapshot completo, hash SHA-256 dei byte di regole e worklist con health, identità della raccolta e giornata delle quattro fonti JW e di Amazon. La giornata cambia alle 23:00 di Roma. Se mancano prove di coerenza, tratta il report come indisponibile.
+
+- **ORDINARY**. Presenta le posizioni pronte. Se l'elenco è vuoto, puoi dire che oggi non ci sono opportunità da segnalare.
+- **DEGRADED**. Invia subito le posizioni disponibili e gli avvisi sulle scelte attive, con copertura e limiti. Se mancano le analisi, specifica che la valutazione è in corso. Rinvia discovery e verifiche residue al percorso ordinario senza attendere il Collector. Le righe con `review_deferred` restano visibili come scelte personali in attesa.
+- **UNAVAILABLE**. Mostra la causa, l'ultima giornata verificabile e il prossimo recupero solo se confermato. Termina senza patch. Evita di dedurre che manchino offerte.
+
+Controlla l'avvenuta consegna prima di registrare le singole segnalazioni. In caso di esito incerto riconcilia il messaggio e le ricevute prima di ripetere. Verifica di nuovo il commit e lo snapshot prima della patch. Se cambiano, ricarica una sola volta e conserva esclusivamente eventi confermati ancora pertinenti. A un secondo cambio segnala che il salvataggio è sospeso. Dopo il sync verifica sul commit pubblicato health, record rifiutati e ricevuta della patch. Disponibilità, consegna, salvataggio e certificazioni sono esiti distinti.
+
+## Elaborazione con snapshot utilizzabile
+
 1. Verifica lo snapshot e la giornata operativa Europe/Rome: la raccolta delle 23:00 del giorno precedente serve la Daily delle 09:00 del giorno successivo. Se cambia durante il lavoro, ricarica la worklist prima di inviare aggiornamenti.
 2. Mostra le `NEW_INTERESTING`, tutte le scelte `INTERESTED` e `TO_REVIEW` in perimetro, e i `REMINDER`. Per ogni opportunità mostrata includi sempre il link diretto ufficiale (`canonical_url`, oppure `apply_url` se è l'unico link valido) e `First time seen`, ricavato da `first_seen_at` e reso in Europe/Rome. `First time seen` indica la prima rilevazione da parte di Job Watch, non va confuso con la data di pubblicazione dell'azienda. Se una fonte ufficiale espone anche una data di pubblicazione affidabile, può essere mostrata separatamente come `Published`; non inferirla né sostituirla a `first_seen_at`. Se `first_seen_at` manca, scrivi `non disponibile` invece di inventarlo. Per scelte attive chiuse/non verificabili, mostra un breve avviso di lifecycle. Aggiungi una riga coverage/health; il debito semantico resta interno.
 3. Le `NEW_CANDIDATE` sono una selezione di massimo 20 vacancy dal nuovo snapshot, non un inventario da mostrare. Recupera la JD ufficiale solo per una vacancy realmente da analizzare. Non salvare il testo. I risultati interessanti diventeranno `NEW_INTERESTING` al sync successivo. Nessun limite alle nuove opportunità valide già valutate.
