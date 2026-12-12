@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bounded daily projection. Analysis debt stays in the derived worker queue."""
 import json
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from pipeline_state import BATCHES, snapshot, record_error, search_complete, priority_status, now
@@ -36,8 +36,8 @@ def action_reason(rec, at=None, rules=None):
     except (KeyError,TypeError,ValueError): pass
     return None
 
-def build_worklist(backlog_limit=None, at=None):
-    from sync_analysis_state import project_batch
+def build_worklist(backlog_limit=None, at=None, *, require_all_batches=False):
+    from sync_analysis_state import hard_exclusion_reason, project_batch
     rules = load('job_watch_rules.json', {})
     token = snapshot(ROOT)
     policy = rules.get('daily_worklist_policy', {})
@@ -52,6 +52,8 @@ def build_worklist(backlog_limit=None, at=None):
             state = project_batch(batch, ROOT, at=at)
         except (ValueError,OSError,KeyError,TypeError) as exc:
             record_error('BATCH_ERROR','worklist','MEMORY_UNAVAILABLE',exc,root=ROOT,batch=batch.upper())
+            if require_all_batches:
+                raise
             continue
         pending += state['summary']['pending_analysis']
         processable += len(state['queue'])
@@ -61,10 +63,12 @@ def build_worklist(backlog_limit=None, at=None):
             reason = action_reason(rec, at, rules)
             if rec.get('needs_analysis') and not rec.get('worker_eligible') and not reason:
                 continue
-            # Rank the official snapshot, including completed decisions. Finishing
-            # one selection cannot silently pull the rest of the debt into Daily.
-            from sync_analysis_state import hard_exclusion_reason
-            if rec.get('current_open') and rec.get('current_status') in {'NEW','UPDATED'} and not hard_exclusion_reason(rec.get('title')):
+            # Keep already admitted revisions ahead of new ones. Completed
+            # NEW/UPDATED rows still occupy their slots in the current inventory.
+            if rec.get('current_open') and (
+                rec.get('daily_pending') or
+                (rec.get('current_status') in {'NEW', 'UPDATED'} and not hard_exclusion_reason(rec.get('title')))
+            ):
                 selection_pool.append({'job_key':key,'batch':batch.upper(),**rec})
             if not reason and not rec.get('needs_analysis'): continue
             row = {'batch':batch.upper(),'job_key':key,'action':reason or 'NEW_CANDIDATE',
@@ -83,7 +87,7 @@ def build_worklist(backlog_limit=None, at=None):
                 if not rec.get('current_open'): row['lifecycle']='CLOSED_OR_UNVERIFIED'
                 records.append(row)
     candidates.sort(key=lambda r:(queue_sort_key(r),r['batch'],r['job_key']))
-    selection_pool.sort(key=lambda r:(queue_sort_key(r),r['batch'],r['job_key']))
+    selection_pool.sort(key=lambda r:(not r.get('daily_pending'),queue_sort_key(r),r['batch'],r['job_key']))
     eligible = {(r['batch'],r['job_key']) for r in selection_pool[:max(0,limit)]}
     selected = [r for r in candidates if (r['batch'],r['job_key']) in eligible]
     records.extend(selected)
@@ -97,9 +101,46 @@ def build_worklist(backlog_limit=None, at=None):
                    'processable_semantic_pending':processable,'jd_retry_deferred':deferred,'jd_unavailable':unavailable},
         'records':records,'lifecycle_updates':[],'tasks':tasks}
 
-def main():
+def remember_pending(payload):
+    """Persist the admitted revisions under the pipeline writer lock."""
+    from job_memory import IDENTITY_FIELDS, load_memory, pack_memory
+    from pipeline_state import transaction
+
+    selected = {batch: [] for batch in BATCHES}
+    for row in payload['records']:
+        if row['needs_semantic_review'] and not row.get('technical_status'):
+            if not row.get('fingerprint'):
+                raise ValueError('Cannot preserve a Daily candidate without a fingerprint')
+            selected[row['batch'].lower()].append(row)
+    writes = {}
+    for batch, rows in selected.items():
+        if not rows:
+            continue
+        memory = load_memory(batch, ROOT)
+        changed = False
+        for row in rows:
+            entry = memory['records'].setdefault(row['job_key'], {})
+            if entry.get('daily_pending_fingerprint') == row['fingerprint']:
+                continue
+            entry.setdefault('identity', {field: row[field] for field in IDENTITY_FIELDS if field in row})
+            entry['daily_pending_fingerprint'] = row['fingerprint']
+            changed = True
+        if changed:
+            writes[f'job_memory_{batch}.json'] = pack_memory(memory)
+    if writes:
+        transaction(writes, root=ROOT, expected_snapshot=payload['snapshot'])
+    return bool(writes)
+
+
+def main(persist_pending=False):
     from pipeline_state import atomic_json
-    payload=build_worklist(); atomic_json(ROOT/'daily_worklist.json',payload)
+
+    payload = build_worklist()
+    if persist_pending and remember_pending(payload):
+        # The first projection admits a cohort. Rebuild against the persisted
+        # cohort so the published worklist matches subsequent read-only rebuilds.
+        payload = build_worklist()
+    atomic_json(ROOT/'daily_worklist.json', payload)
     print('Daily worklist:',payload['summary'])
 
 if __name__=='__main__': main()

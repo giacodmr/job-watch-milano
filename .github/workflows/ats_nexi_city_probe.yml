@@ -8,37 +8,46 @@ on:
       - "collector.py"
       - "ats_mapping_jw1.json"
       - ".github/workflows/ats_nexi_city_probe.yml"
+      - "tools/offline_unittest.py"
+      - "tools/ats_live_diagnostics.py"
+  workflow_dispatch:
 permissions:
   contents: read
+
 jobs:
   read-only:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python -m pip install requests==2.32.5
-      - name: Nexi public Oracle city evidence regression contracts
-        run: python -m unittest -q test_nexi_collector
-      - name: Enumerate Nexi Oracle inventory and check four official per-ID job detail locations
-        run: python tools/ats_nexi_city_probe.py
-      - name: Validate safe partial official Nexi collector and Milan Product Manager
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          import collector
-          company=next(x for x in json.loads(Path("ats_mapping_jw1.json").read_text())["companies"] if x["company"]=="Nexi")
-          result,_=collector.collect_company(company)
-          print("NEXI_LIVE "+json.dumps({
-             "coverage":result.get("coverage"),"inventory":result.get("inventory_count"),
-             "reason":result.get("reason"),"reconciliation":result.get("reconciliation"),
-             "jobs":[{"id":j["source_id"],"title":j["title"],"location":j["location"],
-                "url":j["canonical_url"]} for j in result.get("jobs") or []]},ensure_ascii=False))
-          if result.get("coverage")!="PARTIAL" or result.get("inventory_count")!=85:
-             raise SystemExit("Nexi inventory/source contract unexpectedly changed")
-          if not any(j["source_id"]=="3847" and j["location"]=="Milan" for j in result.get("jobs") or []):
-             raise SystemExit("Nexi Product Manager ECR city not evidenced by role-specific official JD")
-          PY
+      - run: python -m pip install --disable-pip-version-check requests==2.32.5
+      - name: Offline regression contracts
+        run: python tools/offline_unittest.py -q test_nexi_collector
+
+  live-diagnostics:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install diagnostic dependency
+        id: setup
+        run: python -m pip install --disable-pip-version-check requests==2.32.5
+      - name: Nexi nexi city probe
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: python tools/ats_live_diagnostics.py Nexi --probe tools/ats_nexi_city_probe.py
+      - name: Nexi collector contract
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: python tools/ats_live_diagnostics.py Nexi
+      - name: Report diagnostics unavailable after setup failure
+        if: ${{ !cancelled() && steps.setup.outcome != 'success' }}
+        run: echo 'NOT_RUN • Diagnostic setup did not succeed' >> "$GITHUB_STEP_SUMMARY"

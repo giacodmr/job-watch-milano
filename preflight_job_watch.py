@@ -41,7 +41,7 @@ def validate(root=ROOT):
                 if isinstance(module,str) and not (root/(module+'.py')).is_file(): errors.append(f'job_watch.py: missing stage module {module}')
     for path in entrypoints:
         content = path.read_text()
-        for selectors in re.findall(r'python(?:3)?\s+-m\s+unittest\s+([^\n]+)',content):
+        for selectors in re.findall(r'python(?:3)?\s+(?:-m\s+unittest|tools/offline_unittest\.py)\s+([^\n]+)',content):
             for selector in selectors.split():
                 selector = selector.strip("\"'")
                 if selector.startswith('-') or selector in {'discover'}: continue
