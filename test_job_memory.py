@@ -35,6 +35,29 @@ class MemoryTests(unittest.TestCase):
         self.f.put(f'job_memory_{b}.json',mem)
         return mem
     def rec(self): return sync.project_batch('jw3',self.root)['records']['JW3::1']
+    def test_manual_operations_filter_is_narrow_and_keeps_history(self):
+        title = "Data Center Engineering Operations Senior Technician - AWS Owned DC, DCEO"
+        self.add_job(sid="2", title=title, priority_company=True)
+        self.add_job(sid="3", title="Data Centre Supply Solutions Business Developer", priority_company=True)
+        self.add_job(sid="4", title=title, priority_company=True, l68_status_hint="AMBIGUOUS")
+        self.add_job(sid="5", title="Warehouse Associate - Strategy", priority_company=True)
+        self.add_job(sid="6", title="Magazziniere")
+        self.add_job(sid="7", title=title, priority_company=True)
+        memory = self.f.get("job_memory_jw3.json")
+        memory["records"]["JW3::7"] = {"user": {"decision": "INTERESTED", "decided_at": ps.now()}}
+        self.f.put("job_memory_jw3.json", memory)
+        state = sync.project_batch("jw3", self.root)
+        for sid in ("2", "6"):
+            row = state["records"]["JW3::" + sid]
+            self.assertEqual(row["hard_exclusion_reason"], "hands_on_operations_title")
+            self.assertFalse(row["worker_eligible"])
+            self.assertTrue(row["current_open"])
+        for sid in ("1", "3", "4", "5", "7"):
+            self.assertTrue(state["records"]["JW3::" + sid]["worker_eligible"])
+        self.assertEqual(state["records"]["JW3::7"]["user_decision"], "INTERESTED")
+        self.assertFalse(sync.hands_on_role({"title": title}, {"fingerprint": "old"}, {}))
+        self.assertEqual(memory, self.f.get("job_memory_jw3.json"))
+
     def test_projection_and_queue_need_only_current_and_memory(self):
         self.assertTrue(self.rec()['needs_analysis'])
         self.assertEqual(sync.project_batch('jw3',self.root)['queue'][0]['job_key'],'JW3::1')

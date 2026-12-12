@@ -1,7 +1,7 @@
 # ChatGPT Job Watch bridge — batch v2.0, immutable checkpoints
 
 The production bridge accepts request pushes on `main`.
-PR #11 is merged; the recurring Worker and Daily are active, and the collector schedule is live on the default branch.
+Check the saved ChatGPT schedules for actual activation and latest results.
 ChatGPT supplies the actual semantic judgment; Actions only fetches, validates and persists.
 
 ## Batch protocol
@@ -168,12 +168,12 @@ bounded HTTP concurrency is deferred until real per-host timings justify it.
 
 ## Canonical production schedule
 
-- Collector GitHub: **23:00**, recovery **23:45 Europe/Rome**, active on `main`.
-- One **Job Watch Worker**: **00:00, 02:00, 04:00, 05:30 Europe/Rome**, active.
+- Collector GitHub: **23:07, 23:17, 23:32, 23:47 Europe/Rome**, active on `main`.
+- One **Job Watch Worker**: **02:00, 06:30 Europe/Rome**.
 - Maximum **20 attempts per run**, normally two sequential packets of 10 across all
-  JW; stop early when all queues are EMPTY. No global nightly counter. 80 is merely
-  4 × 20; an authorized extra manual run has its own limit.
-- Existing **Job Watch Daily**: **09:00 Europe/Rome**, active; no duplicate task.
+  JW; stop early when all queues are EMPTY. No global nightly counter. 40 is merely
+  2 × 20; an authorized extra manual run has its own limit.
+- Existing **Job Watch Daily**: **08:50 Europe/Rome**, targeting delivery by 09:00.
 
 The 23:00 collection on D supplies the workday D+1. Freshness uses this Rome boundary
 for both recovery and Daily certification, including DST and delayed recovery after
@@ -183,7 +183,7 @@ remain actual UTC collection times; no synthetic next-day inventory date is writ
 Schedules execute from GitHub's default branch `main`; production is active.
 
 Use the exact Worker prompt in `CHATGPT_WORKER_PROMPT.txt` or the single combined
-`CHATGPT_HANDOFF_E_RICORRENZE.md`. Keep the four intended times explicit in the task
+`CHATGPT_HANDOFF_E_RICORRENZE.md`. Keep the two intended times explicit in the task
 semantics. One request at a time; SELECT the next packet only after APPLY and the remote
 checkpoint. EMPTY/all-failed packets finish at their technical SELECT checkpoint. A
 failed entire run terminates; the next scheduled run reconciles remote state without a
