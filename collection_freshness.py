@@ -8,7 +8,8 @@ The Collector and Worker deliberately answer different questions:
 
 Coverage warnings must never become a global Worker deadlock.
 """
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
 
 ROME = ZoneInfo('Europe/Rome')
@@ -58,6 +59,10 @@ def worker_snapshot_ready(root, at):
     if not _same_workday(amazon_stamp, expected):
         return False
 
+    return snapshot_matches(root)
+
+
+def snapshot_matches(root):
     state = _load(root, 'job_watch_run_state.json')
     try:
         from pipeline_state import snapshot
@@ -98,25 +103,92 @@ def manual_collection_requested(event_name, event, changed_paths=()):
                 return True
     return False
 
+def throttle_deadline(exc, at):
+    """Keep delays out of the runner. Retry-After accepts seconds or an HTTP date."""
+    response = getattr(exc, 'response', None)
+    if getattr(response, 'status_code', None) != 429:
+        return None
+    stamp = datetime.fromisoformat(at.replace('Z', '+00:00'))
+    header = (getattr(response, 'headers', {}) or {}).get('Retry-After', '').strip()
+    try:
+        if header.isdigit():
+            deadline = stamp + timedelta(seconds=int(header))
+        else:
+            deadline = parsedate_to_datetime(header)
+            if deadline.tzinfo is None:
+                deadline = deadline.replace(tzinfo=timezone.utc)
+    except (ValueError, TypeError, OverflowError):
+        deadline = stamp + timedelta(minutes=15)
+    return max(stamp, deadline).astimezone(timezone.utc).isoformat()
+
+
+def cooling_down(source, at):
+    deadline = source.get('retry_after_at')
+    if not deadline:
+        return False
+    return datetime.fromisoformat(at.replace('Z', '+00:00')) < datetime.fromisoformat(deadline.replace('Z', '+00:00'))
+
+
+def collection_plan(root, at):
+    """Map each due batch to its failed sources. None denotes a first pass."""
+    expected = workday(at)
+    instant = datetime.fromisoformat(at.replace('Z', '+00:00'))
+    local = instant.astimezone(ROME)
+    allow_retry = local.hour == 23 or (local.hour, local.minute) < (8, 45)
+    history = _load(root, 'pipeline_execution.json').get('collection_attempts', {})
+    if history.get('workday') != str(expected):
+        history = {}
+    plan = {}
+    for batch in (*BATCHES, 'amazon'):
+        priority = batch == 'amazon'
+        name = 'amazon_target_check.json' if priority else f'current_jobs_{batch}.json'
+        data = _load(root, name)
+        stamp = data.get('checked_at' if priority else 'generated_at')
+        if not _same_workday(stamp, expected):
+            # A failed batch has no new snapshot. Only that batch may run again.
+            attempts = history.get(batch, {}).get('full', 0)
+            if attempts == 0 or (attempts == 1 and allow_retry):
+                plan[batch] = None
+            continue
+        if not allow_retry or history.get(batch, {}).get('full', 0) >= 2:
+            continue
+        if priority:
+            rows = {city: data.get('locations', {}).get(city, {}) for city in AMAZON_CITIES}
+        else:
+            rows = {row['company']: row for row in data.get('companies', [])}
+        retried = history.get(batch, {}).get('retried', [])
+        due = set()
+        for source, row in rows.items():
+            coverage = row.get('coverage', 'NOT_CHECKED')
+            if source in retried or coverage == 'VERIFIED':
+                continue
+            deadline = row.get('retry_after_at')
+            if coverage == 'PARTIAL' and not priority and not deadline:
+                continue
+            if cooling_down(row, at):
+                continue
+            due.add(source)
+        if due:
+            plan[batch] = due
+    return plan
+
+
 def recovery_needed(root, at):
-    """Return True when the Collector should retry the current Rome workday.
-
-    Persistent PARTIAL coverage is maintenance debt and is non-blocking. FAILED
-    and NOT_CHECKED sources are retried by Collector fallbacks, as is incomplete
-    Amazon priority coverage. These coverage states do not block a Worker once
-    ``worker_snapshot_ready`` is true.
-    """
-    if not worker_snapshot_ready(root, at):
+    if collection_plan(root, at):
         return True
-
+    # A stale batch with an exhausted budget cannot be repaired by another
+    # scheduled run. Worker readiness still rejects that stale snapshot.
+    expected = workday(at)
+    if not _same_workday(_load(root, 'amazon_target_check.json').get('checked_at'), expected):
+        return False
+    # Surface inconsistent checkpoints to the publisher without guessing which
+    # company failed from a summary count alone.
     for batch in BATCHES:
-        summary = (_load(root, f'current_jobs_{batch}.json').get('summary') or {})
-        if any(int(summary.get(field, 0)) for field in ('FAILED', 'NOT_CHECKED')):
-            return True
-
-    amazon = _load(root, 'amazon_target_check.json')
-    locations = amazon.get('locations') or {}
-    return any(
-        (locations.get(city) or {}).get('coverage') != 'VERIFIED'
-        for city in AMAZON_CITIES
-    )
+        data = _load(root, f'current_jobs_{batch}.json')
+        if not _same_workday(data.get('generated_at'), expected):
+            return False
+        for status in ('FAILED', 'NOT_CHECKED'):
+            count = sum(c.get('coverage') == status for c in data.get('companies', []))
+            if count != data.get('summary', {}).get(status, 0):
+                return True
+    return not worker_snapshot_ready(root, at)

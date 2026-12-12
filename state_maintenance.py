@@ -45,6 +45,8 @@ def maintain_batch(batch, root):
                 memory['records'][key]['identity'] = {f:j[f] for f in IDENTITY_FIELDS if j.get(f) is not None}
                 memory['records'][key]['identity']['company'] = company['company']
             if j.get('status') == 'CLOSED':
+                if key in memory['records']:
+                    memory['records'][key].pop('daily_pending_fingerprint', None)
                 closed.append((key, {**j, 'company':company['company']}))
             elif allowed(company['company'], j.get('location'), root) or (j.get('status')=='UNKNOWN' and not j.get('location') and memory['records'].get(key,{}).get('user',{}).get('decision') in {'INTERESTED','TO_REVIEW'}):
                 keep.append(j)

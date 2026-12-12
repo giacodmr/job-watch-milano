@@ -18,6 +18,7 @@ import json
 import re
 from pathlib import Path
 from pipeline_state import atomic_json, record_error
+from collection_freshness import throttle_deadline
 from urllib.parse import unquote, urlparse
 
 from collector import (
@@ -28,6 +29,7 @@ from collector import (
     location_matches,
     metadata_fingerprint,
     post_json,
+    utc_now,
     workday_config,
     workday_source_id,
 )
@@ -257,13 +259,15 @@ def active_decisions_for_company(company_name: str) -> list[tuple[str, dict]]:
     ]
 
 
-def reconcile_persisted_decisions(company_name: str, mapped: dict, jobs: list[dict]) -> int:
+def reconcile_persisted_decisions(company_name: str, mapped: dict, jobs: list[dict], source=None) -> int:
     recovered = 0
     open_ids = {str(j.get("source_id")) for j in jobs if j.get("status") in OPEN_STATUSES}
     for source_id, decision in active_decisions_for_company(company_name):
         if source_id in open_ids:
             continue
         try:
+            if source and source.get('retry_after_at'):
+                raise RuntimeError('Workday reconciliation deferred after HTTP 429')
             rows, host, site, _ = targeted_workday_search(mapped, source_id)
             exact = []
             for raw in rows:
@@ -292,6 +296,9 @@ def reconcile_persisted_decisions(company_name: str, mapped: dict, jobs: list[di
                     f"{candidate.get('title')} | decision={decision.get('decision')}"
                 )
         except Exception as exc:
+            deadline = throttle_deadline(exc, utc_now())
+            if deadline and source is not None:
+                source['retry_after_at'] = deadline
             key = f"{company_name}::{source_id}"
             item = record_error('LOCAL_RECORD_ERROR','reconciliation','ROLE_UNRESOLVED',exc,root=ROOT,company=company_name,job_key=key)
             existing = next((j for j in jobs if str(j.get('source_id')) == source_id),None)
@@ -309,7 +316,7 @@ def reconcile_persisted_decisions(company_name: str, mapped: dict, jobs: list[di
     return recovered
 
 
-def reconcile_batch(batch: str) -> int:
+def reconcile_batch(batch: str, only=None) -> int:
     current_name = f"current_jobs_{batch}.json"
     mapping_name = f"ats_mapping_{batch}.json"
     current = read_json(current_name, {}) or {}
@@ -319,6 +326,10 @@ def reconcile_batch(batch: str) -> int:
     changed = 0
     for company_row in current.get("companies", []):
         company_name = company_row.get("company")
+        if only is not None and company_name not in only:
+            continue
+        if company_row.get('coverage') in {'FAILED', 'NOT_CHECKED'} or company_row.get('retry_after_at'):
+            continue
         mapped = mapping_by_company.get(company_name)
         if not mapped:
             continue
@@ -339,9 +350,18 @@ def reconcile_batch(batch: str) -> int:
                 company_row["path_location_source_url"] = search_url
 
         except Exception as exc:
+            deadline = throttle_deadline(exc, utc_now())
+            if deadline:
+                company_row['retry_after_at'] = deadline
             item = record_error('SOURCE_ERROR','reconciliation','PATH_INVENTORY_UNAVAILABLE',exc,root=ROOT,batch=batch.upper(),company=company_name)
             company_row['reconciliation_error'] = item
-        targeted = reconcile_persisted_decisions(company_name, mapped, jobs)
+            for job in jobs:
+                if job.get('status') == 'CLOSED':
+                    job['status'] = 'UNKNOWN'
+        targeted = reconcile_persisted_decisions(company_name, mapped, jobs, company_row)
+        if company_row.get('retry_after_at') and company_row.get('coverage') == 'VERIFIED':
+            company_row['coverage'] = 'PARTIAL'
+            company_row['reason'] = 'Workday reconciliation deferred after HTTP 429'
         changed += targeted
         if targeted:
             company_row["active_decision_reconciled"] = True
@@ -353,6 +373,8 @@ def reconcile_batch(batch: str) -> int:
     if current.get("companies"):
         all_jobs = [job for company in current.get("companies", []) for job in (company.get("jobs") or [])]
         summary = current.setdefault("summary", {})
+        for coverage in ('VERIFIED', 'PARTIAL', 'FAILED', 'NOT_CHECKED'):
+            summary[coverage] = sum(c.get('coverage') == coverage for c in current['companies'])
         summary["target_jobs_open"] = sum(1 for job in all_jobs if job.get("status") in OPEN_STATUSES)
         for status in ("NEW", "STILL_OPEN", "UPDATED", "CLOSED", "UNKNOWN"):
             summary[status] = sum(1 for job in all_jobs if job.get("status") == status)
