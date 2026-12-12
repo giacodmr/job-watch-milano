@@ -17,6 +17,7 @@ from pipeline_state import BATCHES
 ROOT = Path(__file__).resolve().parent
 REQUEST_DIR = ROOT / '.job_watch_bridge' / 'requests'
 VERSION = '2.0'
+READY_PATH = '.job_watch_bridge/ready.json'
 MAX_LIMIT = 20
 ID_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,119}')
 
@@ -191,7 +192,7 @@ def select_memory_writes(data, records, at, source_snapshot):
     return writes, token
 
 
-def finalize_select(data, result, packet_path, artifact_id):
+def finalize_select(data, result, packet_path, artifact_id, *, automatic=None):
     """Publish metadata only after upload succeeded, pinning that exact artifact."""
     from pipeline_state import writer_lock, transaction
     from semantic_worker import batch_snapshot
@@ -216,7 +217,11 @@ def finalize_select(data, result, packet_path, artifact_id):
         result = {**result, 'artifact_id':artifact_id}
         name = receipt_name(data)
         (ROOT / Path(name).parent).mkdir(parents=True, exist_ok=True)
-        transaction({**memory_writes, name:result}, root=ROOT)
+        writes = {**memory_writes, name:result}
+        if automatic is not None:
+            result['automatic'] = automatic
+            writes[READY_PATH] = result if result['ready_count'] else {'status':'EMPTY'}
+        transaction(writes, root=ROOT)
         return result
 
 
@@ -239,21 +244,43 @@ def canonical_select(data, packet=None):
     return parent
 
 
+def actions_get(path, *, missing_ok=False):
+    import requests
+    repo = os.environ['GITHUB_REPOSITORY']
+    headers = {'Authorization':'Bearer ' + os.environ['GH_TOKEN'], 'Accept':'application/vnd.github+json'}
+    response = requests.get(f'https://api.github.com/repos/{repo}/actions/{path}', headers=headers, timeout=45)
+    if response.status_code == 404 and missing_ok:
+        return None
+    if response.status_code != 200:
+        raise RuntimeError('artifact_api_failed:status=' + str(response.status_code))
+    return response
+
+
 def download_packet(data, output):
     """Download only the artifact of the verified select run; no JD in Git or logs."""
     if existing_receipt(data):
         return {'status':'REPLAY', 'request_id':data['request_id']}
     canonical = canonical_select(data)
-    import requests
-    repo = os.environ['GITHUB_REPOSITORY']
-    headers = {'Authorization':'Bearer ' + os.environ['GH_TOKEN'], 'Accept':'application/vnd.github+json'}
-    base = 'https://api.github.com/repos/' + repo
-    def get(url):
-        response = requests.get(url, headers=headers, timeout=45)
-        if response.status_code != 200:
-            raise RuntimeError('artifact_api_failed:status=' + str(response.status_code))
-        return response
-    run = get(base + '/actions/runs/' + str(data['select_run_id'])).json()
+    if 'automatic' in canonical:
+        from prepare_job_watch_packet import assert_current, verified_artifact
+        assert_current(canonical)
+        artifact = verified_artifact(canonical)
+    else:
+        artifact = manual_select_artifact(data, canonical)
+    raw = actions_get(f"artifacts/{artifact['id']}/zip").content
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        entry = archive.getinfo('job-watch-packet.json')
+        if entry.file_size > 16_000_000:
+            raise ValueError('packet_too_large')
+        payload = archive.read(entry)
+    if hashlib.sha256(payload).hexdigest() != data['packet_sha256']:
+        raise ValueError('packet_hash_mismatch')
+    output.write_bytes(payload)
+    return {'status':'DOWNLOADED', 'request_id':data['request_id']}
+
+
+def manual_select_artifact(data, canonical):
+    run = actions_get(f"runs/{data['select_run_id']}").json()
     if (run.get('head_branch') != os.environ['GITHUB_REF_NAME'] or run.get('event') != 'push'
             or run.get('conclusion') != 'success' or run.get('path') != '.github/workflows/chatgpt_job_watch_bridge.yml'):
         raise ValueError('select_run_not_verified')
@@ -265,21 +292,12 @@ def download_packet(data, output):
     if (parent.get('action') != 'select' or parent.get('batch') != data['batch']
             or parent.get('request_id') != data['parent_request_id'] or digest(parent) != canonical.get('request_sha256')):
         raise ValueError('select_parent_mismatch')
-    items = get(base + '/actions/runs/' + str(data['select_run_id']) + '/artifacts').json()['artifacts']
+    items = actions_get(f"runs/{data['select_run_id']}/artifacts").json()['artifacts']
     name = canonical.get('artifact_name') or 'job-watch-packet-' + run['head_sha']
     matches = [a for a in items if a['name'] == name and not a['expired']]
     if len(matches) != 1 or ('artifact_id' in canonical and matches[0]['id'] != canonical['artifact_id']):
         raise ValueError('select_artifact_missing_or_expired')
-    raw = get(base + '/actions/artifacts/' + str(matches[0]['id']) + '/zip').content
-    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-        entry = archive.getinfo('job-watch-packet.json')
-        if entry.file_size > 16_000_000:
-            raise ValueError('packet_too_large')
-        payload = archive.read(entry)
-    if hashlib.sha256(payload).hexdigest() != data['packet_sha256']:
-        raise ValueError('packet_hash_mismatch')
-    output.write_bytes(payload)
-    return {'status':'DOWNLOADED', 'request_id':data['request_id']}
+    return matches[0]
 
 
 def pending_counts():
@@ -319,7 +337,10 @@ def _apply(data, patch_path, receipt_path, packet_path):
     bykey = {r['job_key']:r for r in records}
     if len(bykey) != len(records) or not set(patch['semantic_decisions']) <= set(bykey):
         raise ValueError('decision_outside_selected_packet')
-    canonical_select(data, packet)
+    parent = canonical_select(data, packet)
+    if 'automatic' in parent:
+        from prepare_job_watch_packet import assert_current
+        assert_current(parent)
     if patch['snapshot'] != batch_snapshot(data['batch'], ROOT):
         raise ValueError('stale_worker_snapshot')
     projection = project_batch(data['batch'], ROOT)['records']

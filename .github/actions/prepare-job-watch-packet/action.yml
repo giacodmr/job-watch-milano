@@ -1,0 +1,32 @@
+name: Prepare Job Watch semantic packet
+description: Prepare one temporary Bridge v2 packet while holding the workflow writer slot
+inputs:
+  after-apply:
+    description: Select the next batch after a published APPLY
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - id: prepare
+      shell: bash
+      env:
+        AFTER_APPLY: ${{ inputs.after-apply }}
+      run: |
+        git fetch origin refs/heads/main
+        git merge --ff-only FETCH_HEAD
+        args=()
+        if [[ "$AFTER_APPLY" == true ]]; then args+=(--after-apply); fi
+        python prepare_job_watch_packet.py "$RUNNER_TEMP/job-watch-auto" "${args[@]}"
+    - id: packet
+      if: steps.prepare.outputs.upload == 'true'
+      uses: actions/upload-artifact@v7
+      with:
+        name: job-watch-packet-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/job-watch-auto/job-watch-packet.json
+        retention-days: 1
+        if-no-files-found: error
+    - if: steps.prepare.outputs.upload == 'true'
+      shell: bash
+      env:
+        ARTIFACT_ID: ${{ steps.packet.outputs.artifact-id }}
+      run: python prepare_job_watch_packet.py "$RUNNER_TEMP/job-watch-auto" --finalize "$ARTIFACT_ID"
