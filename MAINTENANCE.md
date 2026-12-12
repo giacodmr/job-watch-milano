@@ -40,3 +40,15 @@ Una review abbreviata contiene `historical_evidence` con hash della decisione or
 Lo storage salva una sola copia dei testi semantic ripetuti nel `semantic_evidence` dello stesso batch; `{"$e":"hash"}` è un riferimento interno. `load_memory` verifica hash/referenze e ricostruisce gli esatti valori per i guardrail. Riferimenti mancanti/alterati bloccano il batch; nessun fallback interpreta evidenza assente come review valida. Le patch ChatGPT devono sempre contenere i normali campi completi e non riferimenti o receipt storici. Tutti i writer ricostruiscono il pool, eliminando testi non più usati. I file hanno un record per riga per ridurre indentazione e mantenere diff localizzati.
 
 Il receipt `semantic_compaction_report.json` e [SEMANTIC_COMPACTION.md](SEMANTIC_COMPACTION.md) documentano misure e invarianti. Il testo originale abbreviato resta recuperabile nella storia Git; non viene letto nel runtime e non è duplicato in un nuovo archivio.
+
+## Recupero automatico delle fonti (S2)
+
+La giornata di raccolta cambia alle 23:00 di Roma. Il primo passaggio può partire anche in ritardo. Fino alle 08:45 escluse, un altro avvio ordinario può recuperare una volta le singole fonti FAILED o NOT_CHECKED e le città Amazon incomplete. Un PARTIAL ordinario resta visibile e viene ritentato solo se dovuto a limitazione HTTP 429. Un batch senza snapshot aggiornato per un errore di esecuzione può essere ripetuto una volta. Una fonte già verificata conserva i propri dati durante il recupero delle altre. Gli orari dei tentativi e dell'ultima verifica sono distinti dall'orario del primo inventario.
+
+Per Workday, HTTP 429 interrompe le richieste alla fonte, compresa la riconciliazione. Si rispetta Retry-After in secondi o come data HTTP, con 15 minuti di attesa se assente o illeggibile. Il runner termina senza attendere. Serve un altro evento utile per riprovare. Il calendario Actions rimane invariato. Alle 09:00 i dati disponibili conservano gli avvisi di copertura. Le posizioni non verificabili restano in memoria con stato incerto fino alla riconferma.
+
+Il contatore in `pipeline_execution.json` sotto `collection_attempts` sopravvive a sync e vale per i risultati pubblicati. Se il runner si interrompe prima della pubblicazione, il tentativo può ripetersi. Il push della sentinella ordinaria `.job_watch_run` rispetta il piano automatico. Il dispatch esplicito del Collector e `.job_watch_manual_run` forzano un passaggio completo, rispettando comunque le attese HTTP.
+
+Se main avanza solo per una sentinella o una richiesta bridge, si ripubblica lo stesso risultato senza interrogare le fonti. Per altri cambiamenti la pubblicazione si ferma. Confrontare l'artefatto job-watch-checkpoints del run con main prima del recupero, senza sovrascrivere le decisioni più recenti.
+
+Copertura offline in `test_source_recovery.py`. In una copia isolata eseguire `python -m unittest -q test_source_recovery`. Base analizzata per S2 a partire dalla PR #58, commit `861c358c0af31357cb9079626d1370af293163f0`.

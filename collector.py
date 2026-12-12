@@ -9,6 +9,7 @@ import re
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pipeline_state import atomic_json, record_error, attempt
+from collection_freshness import cooling_down, throttle_deadline
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -84,6 +85,14 @@ def write_json(path: Path, obj: Any) -> None:
     atomic_json(path,obj)
 
 
+class SourceRetry(Retry):
+    """Let the source scheduler handle 429, including implicit Retry-After retries."""
+    def is_retry(self, method, status_code, has_retry_after=False):
+        if status_code == 429:
+            return False
+        return super().is_retry(method, status_code, has_retry_after)
+
+
 def get_session() -> requests.Session:
     """One requests.Session per worker thread: connection reuse without shared-session races."""
     s = getattr(_thread_local, "session", None)
@@ -91,13 +100,13 @@ def get_session() -> requests.Session:
         return s
 
     s = requests.Session()
-    retry = Retry(
+    retry = SourceRetry(
         total=2,
         connect=2,
         read=2,
         status=2,
         backoff_factor=0.4,
-        status_forcelist=(429, 500, 502, 503, 504),
+        status_forcelist=(500, 502, 503, 504),
         allowed_methods=frozenset({"GET", "POST"}),
         respect_retry_after_header=True,
         raise_on_status=False,
@@ -524,6 +533,7 @@ def collect_workday(company):
     all_jobs = []
 
     incomplete = None
+    deadline = None
     try:
         for _ in range(MAX_PAGES):
             payload = {"appliedFacets": {}, "limit": limit, "offset": offset, "searchText": ""}
@@ -551,6 +561,7 @@ def collect_workday(company):
     except Exception as exc:
         if not all_jobs: raise
         incomplete = str(exc)
+        deadline = throttle_deadline(exc, utc_now())
 
     jobs = []
     for raw in all_jobs:
@@ -588,7 +599,7 @@ def collect_workday(company):
         except Exception as exc:
             normalization_error(company,exc,locals().get('raw',{}))
 
-    return {"coverage": "PARTIAL" if incomplete else "VERIFIED", "reason":incomplete, "collector": "workday_cxs_metadata", "inventory_count": len(all_jobs), "jobs": jobs, "source_url": search_url}
+    return {"coverage": "PARTIAL" if incomplete else "VERIFIED", "reason":incomplete, "collector": "workday_cxs_metadata", "inventory_count": len(all_jobs), "jobs": jobs, "source_url": search_url, "retry_after_at": deadline}
 
 
 # ---------------------------------------------------------------------------
@@ -1074,6 +1085,8 @@ def reconcile_company(company: dict, result: dict, prev: dict[str, dict]) -> tup
             sid = str(j["source_id"])
             k = key(name, sid)
             if not location_matches(j.get("location"), name): continue
+            if sid in ids:
+                continue  # Pagination can overlap when the upstream inventory changes.
             old = prev.get(k)
             j["first_seen_at"] = (old or {}).get("first_seen_at") or utc_now()
             j["last_seen_at"] = utc_now()
@@ -1130,7 +1143,7 @@ def reconcile_company(company: dict, result: dict, prev: dict[str, dict]) -> tup
     return company_out, counts
 
 
-def build_batch_snapshot(batch: str, workers: int = DEFAULT_WORKERS):
+def build_batch_snapshot(batch: str, workers: int = DEFAULT_WORKERS, only=None):
     mp = ROOT / f"ats_mapping_{batch}.json"
     out = ROOT / f"current_jobs_{batch}.json"
     mapping = read_json(mp)
@@ -1139,11 +1152,29 @@ def build_batch_snapshot(batch: str, workers: int = DEFAULT_WORKERS):
 
     excluded = set((read_json(ROOT / "job_watch_rules.json", {}) or {}).get("excluded_companies", []))
     companies = [c for c in mapping.get("companies", []) if c.get("company") not in excluded]
+    previous = read_json(out, {}) or {}
+    old_rows = {row['company']: row for row in previous.get('companies', [])}
+    if only is not None:
+        if not only or not set(only) <= old_rows.keys() or old_rows.keys() != {c['company'] for c in companies}:
+            raise CollectorError('Source mapping changed since the initial collection')
+        companies = [c for c in companies if c['company'] in only]
+        companies.sort(key=lambda c: c['company'] != 'Mastercard')
     prev = previous_index(out)
     raw_results: list[tuple[dict, bool] | None] = [None] * len(companies)
 
     with ThreadPoolExecutor(max_workers=max(1, min(int(workers), DEFAULT_WORKERS))) as pool:
-        future_to_idx = {pool.submit(collect_company, c): i for i, c in enumerate(companies)}
+        future_to_idx = {}
+        for i, company in enumerate(companies):
+            prior = old_rows.get(company['company'], {})
+            if cooling_down(prior, utc_now()):
+                raw_results[i] = ({
+                    'coverage': 'FAILED', 'collector': prior['collector'], 'inventory_count': None,
+                    'jobs': [], 'reason': 'HTTP 429 Retry-After still active',
+                    'source_url': prior.get('source_url'), 'retry_after_at': prior['retry_after_at'],
+                    'deferred': True,
+                }, True)
+            else:
+                future_to_idx[pool.submit(collect_company, company)] = i
         for future in as_completed(future_to_idx):
             i = future_to_idx[future]
             try:
@@ -1194,12 +1225,32 @@ def build_batch_snapshot(batch: str, workers: int = DEFAULT_WORKERS):
             record_error('LOCAL_RECORD_ERROR','collection',item['code'],item['message'],root=ROOT,batch=batch.upper(),company=company.get('company'),job_key=item.get('job_key'))
         company_out['record_errors'] = result.get('record_errors',[])
         coverage = result["coverage"]
+        prior = old_rows.get(company['company'], {})
+        company_out['last_attempt_at'] = prior.get('last_attempt_at') if result.get('deferred') else utc_now()
+        if coverage == 'VERIFIED':
+            company_out['last_verified_at'] = company_out['last_attempt_at']
+        else:
+            last_verified = prior.get('last_verified_at')
+            if not last_verified and prior.get('coverage') == 'VERIFIED':
+                last_verified = previous.get('generated_at')
+            company_out['last_verified_at'] = last_verified
+        if result.get('retry_after_at'):
+            company_out['retry_after_at'] = result['retry_after_at']
         if coverage in {'PARTIAL','FAILED','NOT_CHECKED'}:
             company_out['collection_error'] = record_error('SOURCE_ERROR','collection','SOURCE_'+coverage,result.get('reason') or 'Official enumeration incomplete',root=ROOT,batch=batch.upper(),company=company.get('company'))
         summary[coverage] += 1
         for k, v in counts.items():
             summary[k] += v
         companies_out.append(company_out)
+
+    if only is not None:
+        from state_maintenance import recount
+        updated = {row['company']: row for row in companies_out}
+        previous['companies'] = [updated.get(row['company'], row) for row in previous['companies']]
+        for coverage in ('FAILED', 'NOT_CHECKED', 'PARTIAL', 'VERIFIED'):
+            previous['summary'][coverage] = sum(row['coverage'] == coverage for row in previous['companies'])
+        recount(previous)
+        return previous
 
     payload = {
         "version": COLLECTOR_VERSION,
@@ -4075,6 +4126,7 @@ def collect_company(company: dict) -> tuple[dict, bool]:
     except Exception as exc:
         observed = list(_thread_local.collection_progress['jobs'].values())
         return {'coverage':'PARTIAL' if observed or isinstance(exc,NotCheckable) else 'FAILED',
+                'retry_after_at':throttle_deadline(exc, utc_now()),
                 'collector':getattr(fn,'__name__','collector'),'inventory_count':None,'jobs':observed,
                 'reason':f'{type(exc).__name__}: {exc}; retained {len(observed)} validated observed jobs',
                 'source_url':(company.get('ats') or {}).get('inventory_url'),'record_errors':_thread_local.collection_progress['errors']}, True
@@ -4082,8 +4134,8 @@ def collect_company(company: dict) -> tuple[dict, bool]:
         del _thread_local.collection_progress
 
 
-def collect_batch(batch: str, workers: int = DEFAULT_WORKERS):
-    payload = build_batch_snapshot(batch, workers=workers)
+def collect_batch(batch: str, workers: int = DEFAULT_WORKERS, only=None):
+    payload = build_batch_snapshot(batch, workers=workers, only=only)
     payload["version"] = "1.8"
     scope = list(payload.get("collector_scope") or [])
     for value in (ORACLE_SCOPE_NAME, TEAMTAILOR_SCOPE_NAME, YELLO_SCOPE_NAME, PHENOM_SCOPE_NAME, AMAZON_SCOPE_NAME, BANCA_IFIS_SCOPE_NAME, BOLT_SCOPE_NAME, OCC_SCOPE_NAME, OFFICIAL_PROBE_SCOPE_NAME):

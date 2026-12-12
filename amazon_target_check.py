@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
+from collection_freshness import cooling_down, throttle_deadline
 
 API = "https://www.amazon.jobs/en/search.json"
 OUTPUT = Path(__file__).resolve().parent / "amazon_target_check.json"
@@ -444,8 +445,11 @@ def strip_full_jds(result):
     return result
 
 
-def main():
+def main(only=None):
     previous = load_previous()
+    prior = json.loads(OUTPUT.read_text()) if OUTPUT.exists() else {}
+    if only is not None and (not only or not set(only) <= TARGETS.keys()):
+        raise ValueError('Invalid Amazon recovery scope')
     result = {
         "version": "2.0",
         "checked_at": datetime.now(timezone.utc).isoformat(),
@@ -462,6 +466,13 @@ def main():
     nonbusiness_by_id = {}
     all_open_ids = set()
     for city, spec in TARGETS.items():
+        if only is not None and city not in only:
+            result['locations'][city] = prior.get('locations', {}).get(city, {'coverage': 'NOT_CHECKED'})
+            continue
+        prior_city = prior.get('locations', {}).get(city, {})
+        if cooling_down(prior_city, result['checked_at']):
+            result['locations'][city] = prior_city
+            continue
         city_jobs = []
         try:
             norms, probe_url, probe_hits = discover_norms(city, spec)
@@ -506,6 +517,8 @@ def main():
 
             result["locations"][city] = {
                 "coverage": "VERIFIED",
+                "last_attempt_at": result['checked_at'],
+                "last_verified_at": result['checked_at'],
                 "normalized_locations": norms,
                 "probe_hits": probe_hits,
                 "inventory_count": len(city_jobs),
@@ -519,6 +532,14 @@ def main():
         except Exception as exc:
             record_error('SOURCE_ERROR','amazon','CITY_INVENTORY_FAILED',exc,root=OUTPUT.parent,company='Amazon',city=city)
             result['locations'][city] = {'coverage':'PARTIAL' if city_jobs else 'FAILED','reason':str(exc),'inventory_count':len(city_jobs) if city_jobs else None,'api_reported_hits_sum':None}
+            old_city = prior.get('locations', {}).get(city, {})
+            last_verified = old_city.get('last_verified_at')
+            if not last_verified and old_city.get('coverage') == 'VERIFIED':
+                last_verified = prior.get('checked_at')
+            result['locations'][city].update(
+                last_attempt_at=result['checked_at'], last_verified_at=last_verified,
+                retry_after_at=throttle_deadline(exc, result['checked_at']),
+            )
             for raw,norm in city_jobs:
                 try:
                     item = compact_job(raw,city,norm,is_business_role(raw)[1])
@@ -556,6 +577,17 @@ def main():
             item["status"] = "UPDATED"
         else:
             item["status"] = "STILL_OPEN"
+
+    if only is not None:
+        # Stored rows have already been compacted. Recomputing their fingerprints
+        # or statuses would invalidate decisions for cities we did not query.
+        result['checked_at'] = prior['checked_at']
+        for section, rows in (('target_jobs', current_by_id),
+                              ('excluded_business_jobs', excluded_by_id),
+                              ('excluded_nonbusiness_jobs', nonbusiness_by_id)):
+            for item in prior.get(section, []):
+                if item.get('target_city') not in only and item['job_id'] not in all_open_ids:
+                    rows[item['job_id']] = item
 
     result["target_jobs"] = list(current_by_id.values())
     result["excluded_business_jobs"] = list(excluded_by_id.values())
