@@ -189,3 +189,97 @@ o la consegna dalla generazione del file. I 14 giorni mantengono il
 denominatore anche se mancano prove. Un giorno con esito ignoto richiede
 evidenza e non viene contato come puntuale. Allarmi di copertura e azioni di
 recupero sono locali. Per ripristinare S5 revertire il commit dedicato.
+
+## S6 · Collaudo integrato offline
+
+### Revisioni e stato
+
+| Fase | Riferimento | Evidenza |
+| --- | --- | --- |
+| S1 | PR #58, 861c358 | Conservazione dei pendenti e priorità Worker. Codice ripreso nella #60. Ripristino delle 20 revisioni storiche separato |
+| S2 | PR #59, 073f79b | Recupero per fonte e controllo del cooldown. Codice ripreso nella #60 |
+| S2.1 | PR #59, 96c4be3, equivalente al commit locale e437023 | Isolamento errori e test ATS offline. Codice ripreso nella #60 |
+| S3 | PR #60, 21c682e. Equivalente locale d0f2bbe per il codice S3 | 10/10 workflow PR verdi sul commit esaminato. PR in bozza |
+| S4 | d5edcae, sopra S3 | Timer e ricevute simulate. Controlli del Collector esercitati, integrazione esterna disattivata |
+| S5 | 3dfad00, sopra S4 | Lettore locale e verifica delle ricevute |
+| S6 | test_release_replay.py, sopra S5 | Due serie di 14 giornate con registri persistenti nel checkout isolato |
+
+Main osservato al 12 dicembre 2026 `aa6fb5023606bf70f01d6028c44d14150105adcf`.
+Gli avanzamenti dal main su cui è nata la #60 riguardano lo stato. I
+risultati GitHub si riferiscono alla bozza #60 e al suo commit, mentre
+S4–S6 sono stati collaudati sul ramo locale cumulativo. Il test usa la
+pipeline Python, con risposte ATS e conferme di consegna sintetiche. La
+pubblicazione della raccolta è verificata su checkout Git locali per SHA.
+Il conflitto sul ref è esercitato nei test di pubblicazione S2 con remoto
+Git locale e rappresentato nel replay come rifiuto della pubblicazione.
+Il test di transazione di test_pipeline_resilience esercita l'interruzione
+prima del recupero. Il replay ripete consegne e APPLY già registrati.
+
+In una copia temporanea dell'intero checkout con cronologia Git, eseguire
+
+```sh
+JOB_WATCH_REPLAY_TABLE=1 python tools/offline_unittest.py -q test_release_replay
+python tools/offline_unittest.py -q test_daily_report test_job_memory test_source_recovery test_source_isolation test_recovery_trigger test_job_watch_monitor test_pipeline_resilience
+python preflight_job_watch.py
+python validate_job_watch_inputs.py
+python tools/offline_unittest.py -q
+python job_watch.py sync
+python validate_job_watch_state.py --strict
+confronto="$(mktemp -d)"
+cp daily_worklist.json "$confronto/prima.json"
+python job_watch.py sync
+cmp "$confronto/prima.json" daily_worklist.json
+```
+
+### Risultato sintetico
+
+| Giorno di Roma | Caso di prova | Raccolta conforme | Daily conforme | Raccolta avversa | Daily avversa |
+| --- | --- | --- | --- | --- | --- |
+| 19 ott | Zero verificato | Puntuale | Ordinaria | Puntuale | Ordinaria |
+| 20 ott | Nuove offerte e scelta utente | Puntuale | Ordinaria | Puntuale | Ordinaria |
+| 21 ott | Fonte isolata in errore | Puntuale | Degradata | Puntuale | Degradata |
+| 22 ott | Fonti in errore simultaneo | Puntuale | Degradata | Puntuale | Degradata |
+| 23 ott | 429 Mastercard e trigger duplicato | Puntuale | Ordinaria | Puntuale | Ordinaria |
+| 24 ott | Secondo passaggio di una fonte | Puntuale | Ordinaria | Puntuale | Ordinaria |
+| 25 ott | Cambio d'ora e indisponibilità generalizzata | Puntuale | Ordinaria | Non utilizzabile | Avviso tecnico |
+| 26 ott | Runner in coda | Puntuale | Ordinaria | Ignoto | Avviso tecnico |
+| 27 ott | Raccolta pubblicata alle 08:50 | Tardiva | Ordinaria | Tardiva | Ordinaria |
+| 28 ott | Snapshot della Daily incoerente | Puntuale | Ordinaria | Puntuale | Avviso tecnico |
+| 29 ott | Conflitto di pubblicazione | Puntuale | Ordinaria | Ignoto | Avviso tecnico |
+| 30 ott | Ricevuta di consegna assente | Puntuale | Ordinaria | Puntuale | Ignoto |
+| 31 ott | Replay Worker e surfacing | Puntuale | Ordinaria | Puntuale | Ordinaria |
+| 1 nov | Stato consolidato | Puntuale | Ordinaria | Puntuale | Ordinaria |
+
+Scenario conforme, **13/14** per la raccolta e **14/14** per la Daily.
+Scenario avverso, **10/14** e **9/14**. Nel contatore della raccolta avversa
+risultano 3 ignoti e 1 tardivo. Per la Daily avversa risultano 5 ignoti, di
+cui 4 giornate con avviso tecnico. La ripetizione non incrementa il
+surfacing. Le decisioni utente e le identità attese sono conservate.
+Le fonti sane non vengono interrogate durante i recuperi selettivi.
+Il cambio opposto è coperto da test_recovery_trigger. In una copia usa e
+getta, considerare UNAVAILABLE una consegna utile fa fallire il replay
+avverso. La mutazione è esclusa dalla modifica.
+
+Validazione S6 con Python 3.12.16. 75 test mirati superati. Suite offline
+di 292 test con uno skip per age. Superati preflight, input, strict e
+confronto tra due proiezioni. Verdetto tecnico positivo per il codice
+testato in locale. Il prototipo S4 conserva il trasporto simulato.
+
+### Scheda delle osservazioni operative
+
+**Obiettivo operativo non ancora verificabile.** Per questa versione
+integrata, su 14 giorni si contano 0 puntualità provate, 0 ritardi provati
+e 14 esiti ignoti per ciascuno dei due indicatori. La CI della #60 è prova
+del codice fino a S3. La raccolta reale rilevata su main riguarda una
+versione differente.
+
+Per ogni giorno di Roma conservare questi riferimenti e passarli al comando S5.
+
+| Prova giornaliera | Campi da conservare | Obiettivo reale |
+| --- | --- | --- |
+| Raccolta | Ora del push confermato, SHA pubblicato, checkout verificabile e copertura | Almeno 13/14 utili entro le 08:45 |
+| Daily | Ora e ricevuta del canale utente, modalità e riferimento al report | 14/14 utili entro le 09:00 |
+| Integrità | Identità e fingerprint pendenti, scelte, replay e tentativi per fonte | Nessuna perdita, duplicato o retry inutile |
+
+La riattivazione o modifica del servizio richiede un mandato separato.
+Per rimuovere il collaudo revertire il solo commit S6.
