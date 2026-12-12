@@ -52,3 +52,20 @@ Il contatore in `pipeline_execution.json` sotto `collection_attempts` sopravvive
 Se main avanza solo per una sentinella o una richiesta bridge, si ripubblica lo stesso risultato senza interrogare le fonti. Per altri cambiamenti la pubblicazione si ferma. Confrontare l'artefatto job-watch-checkpoints del run con main prima del recupero, senza sovrascrivere le decisioni più recenti.
 
 Copertura offline in `test_source_recovery.py`. In una copia isolata eseguire `python -m unittest -q test_source_recovery`. Base analizzata per S2 a partire dalla PR #58, commit `861c358c0af31357cb9079626d1370af293163f0`.
+
+## Test offline e diagnostica live (S2.1)
+
+I workflow ATS su pull request esercitano i contratti con fixture. Il runner
+`tools/offline_unittest.py` fa fallire la suite se i test Python nel suo
+processo tentano una connessione, anche quando un adapter cattura l'errore.
+Per controllare le fonti reali, eseguire manualmente il workflow ATS pertinente
+da un ref autorizzato. I risultati di ciascuna sonda restano nello step summary.
+I controlli successivi partono anche se una sonda precedente fallisce. Uno
+snapshot PARTIAL con evidenza utile resta PARTIAL. I controlli esplorativi
+riportano osservazioni e la certificazione rimane affidata all'adapter.
+
+Un future fallito o una risposta malformata diventa un'anomalia della singola
+fonte. Il batch riconcilia le altre fonti e conserva le posizioni pregresse
+come UNKNOWN quando non c'è prova di chiusura. Il budget HTTP per fonte limita
+le richieste successive e le attese Retry-After durante la raccolta. È un
+limite cooperativo, soggetto ai timeout del trasporto e ai limiti del runner.

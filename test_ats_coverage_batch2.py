@@ -46,7 +46,8 @@ class NexiOracle(unittest.TestCase):
             {"Id":"1102","Title":"Commercial Analyst","PrimaryLocation":"Milan, Italy","PrimaryLocationCountry":"Italy","secondaryLocations":[]},
         ]
         with patch.object(collector,"oracle_backend_hosts",return_value=["fa-ewwx-saasfaprod1.fa.ocs.oraclecloud.com"]),\
-             patch.object(collector,"oracle_get_page",return_value=(oracle_page(2,rows),"https://official.example/api")):
+             patch.object(collector,"oracle_get_page",return_value=(oracle_page(2,rows),"https://official.example/api")), \
+             patch("nexi_collector.confirmed_target_city", side_effect=collector.NotCheckable("Expired detail")):
             result,_=collector.collect_company(NEXI)
         self.assertEqual(result["coverage"],"PARTIAL")
         self.assertEqual(result["inventory_count"],2)
@@ -134,6 +135,17 @@ class RevolutNextData(unittest.TestCase):
         self.assertEqual(result["coverage"],"VERIFIED")
         self.assertEqual(result["inventory_count"],1)
         self.assertEqual([j["source_id"] for j in result["jobs"]],[sid])
+
+    def test_empty_board_needs_two_complete_reads(self):
+        import revolut_collector as rc
+        empty = (self.html([]), rc.BOARD)
+        malformed = (self.html([], total=1), rc.BOARD)
+        for later, coverage in ((empty, "VERIFIED"), (malformed, "PARTIAL")):
+            with self.subTest(coverage=coverage), patch.object(collector, "get_html", side_effect=[empty, later]):
+                result, _ = collector.collect_company({"company": "Revolut"})
+                self.assertEqual(result["coverage"], coverage)
+                self.assertEqual(result["jobs"], [])
+                self.assertEqual(result["inventory_count"], 0 if coverage == "VERIFIED" else None)
 
     def test_volatile_board_remains_partial_and_retains_validated_jobs(self):
         import revolut_collector as rc

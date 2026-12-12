@@ -6,6 +6,7 @@ import hashlib
 import html
 import json
 import re
+import time
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pipeline_state import atomic_json, record_error, attempt
@@ -19,10 +20,13 @@ from urllib.parse import parse_qs, unquote, urljoin, urlparse
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+from urllib3.util import Timeout
+from pipeline_state import COVERAGE_STATES
 
 ROOT = Path(__file__).resolve().parent
 BATCHES = ("jw1", "jw2", "jw3", "jw4")
 TIMEOUT = 30
+SOURCE_TIMEOUT = 4 * TIMEOUT
 MAX_PAGES = 250
 DEFAULT_WORKERS = 6
 COLLECTOR_VERSION = "1.5"
@@ -93,13 +97,46 @@ class SourceRetry(Retry):
         return super().is_retry(method, status_code, has_retry_after)
 
 
+    def sleep(self, response=None):
+        if getattr(_thread_local, "source_deadline", None) is not None:
+            check_source_time()
+            delay = self.get_retry_after(response) if response is not None else None
+            if delay and delay >= _thread_local.source_deadline - time.monotonic():
+                raise requests.Timeout("Source Retry-After exceeds remaining time")
+        return super().sleep(response)
+
+
+def check_source_time():
+    deadline = getattr(_thread_local, "source_deadline", None)
+    if deadline is None:
+        return None
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise requests.Timeout("Source collection time budget exhausted")
+    return remaining
+
+
+class SourceSession(requests.Session):
+    def send(self, request, **kwargs):
+        remaining = check_source_time()
+        if remaining is not None:
+            configured = kwargs.get("timeout")
+            if isinstance(configured, Timeout):
+                configured = configured.total
+            limit = min(remaining, configured if isinstance(configured, (int, float)) else TIMEOUT)
+            kwargs["timeout"] = Timeout(total=limit, connect=limit, read=limit)
+        result = super().send(request, **kwargs)
+        check_source_time()
+        return result
+
+
 def get_session() -> requests.Session:
     """One requests.Session per worker thread: connection reuse without shared-session races."""
     s = getattr(_thread_local, "session", None)
     if s is not None:
         return s
 
-    s = requests.Session()
+    s = SourceSession()
     retry = SourceRetry(
         total=2,
         connect=2,
@@ -1143,6 +1180,39 @@ def reconcile_company(company: dict, result: dict, prev: dict[str, dict]) -> tup
     return company_out, counts
 
 
+def checked_source_result(company, pair, batch):
+    """Reject a malformed response before lifecycle or summary calculations."""
+    if isinstance(pair, tuple) and len(pair) == 2 and isinstance(pair[0], dict):
+        result, supported = pair
+    else:
+        result, supported = {}, False
+    errors = result.get("record_errors", [])
+    jobs = result.get("jobs")
+    valid_errors = isinstance(errors, list) and all(
+        isinstance(item, dict) and isinstance(item.get("code"), str)
+        and isinstance(item.get("message"), str) for item in errors
+    )
+    coverage = result.get("coverage")
+    total = result.get("inventory_count")
+    valid = (
+        isinstance(supported, bool) and isinstance(coverage, str) and coverage in COVERAGE_STATES
+        and isinstance(jobs, list) and isinstance(result.get("collector"), str)
+        and "inventory_count" in result and (total is None or type(total) is int and total >= 0)
+        and valid_errors
+    )
+    if valid:
+        return result, supported
+    message = "Source worker failed or returned an invalid result"
+    record_error("SOURCE_ERROR", "collection", "INVALID_SOURCE_RESULT", message,
+                 root=ROOT, batch=batch.upper(), company=company["company"])
+    jobs = jobs if isinstance(jobs, list) else []
+    return {
+        "coverage": "PARTIAL" if jobs else "FAILED", "collector": "worker_guard",
+        "inventory_count": None, "jobs": jobs, "reason": message,
+        "record_errors": errors if valid_errors else [],
+    }, supported is True
+
+
 def build_batch_snapshot(batch: str, workers: int = DEFAULT_WORKERS, only=None):
     mp = ROOT / f"ats_mapping_{batch}.json"
     out = ROOT / f"current_jobs_{batch}.json"
@@ -1179,20 +1249,10 @@ def build_batch_snapshot(batch: str, workers: int = DEFAULT_WORKERS, only=None):
             i = future_to_idx[future]
             try:
                 raw_results[i] = future.result()
-            except Exception as e:
-                # Defensive fallback: one worker must never prevent an entry for the company.
-                c = companies[i]
-                raw_results[i] = (
-                    {
-                        "coverage": "FAILED",
-                        "collector": "worker_guard",
-                        "inventory_count": None,
-                        "jobs": [],
-                        "reason": f"{type(e).__name__}: {e}",
-                        "source_url": (c.get("ats") or {}).get("inventory_url"),
-                    },
-                    False,
-                )
+            except Exception:
+                # A raised future goes through the same source-level guard
+                # as a malformed return value.
+                raw_results[i] = None
 
     summary = {
         "companies_total": len(companies),
@@ -1211,18 +1271,14 @@ def build_batch_snapshot(batch: str, workers: int = DEFAULT_WORKERS, only=None):
     companies_out = []
 
     for company, pair in zip(companies, raw_results):
-        assert pair is not None
-        result, supported = pair
+        result, supported = checked_source_result(company, pair, batch)
         if supported:
             summary["collector_supported"] += 1
-        try:
-            company_out, counts = reconcile_company(company, result, prev)
-        except Exception as exc:
-            record_error('SOURCE_ERROR','collection','INVALID_SOURCE_RESULT',exc,root=ROOT,batch=batch.upper(),company=company.get('company'))
-            result = {'coverage':'FAILED','collector':'reconciliation_guard','inventory_count':None,'jobs':[],'reason':str(exc)}
-            company_out, counts = reconcile_company(company,result,prev)
-        for item in result.get('record_errors',[]):
-            record_error('LOCAL_RECORD_ERROR','collection',item['code'],item['message'],root=ROOT,batch=batch.upper(),company=company.get('company'),job_key=item.get('job_key'))
+        company_out, counts = reconcile_company(company, result, prev)
+        for item in result.get('record_errors', []):
+            record_error('LOCAL_RECORD_ERROR', 'collection', item['code'], item['message'],
+                         root=ROOT, batch=batch.upper(), company=company['company'],
+                         job_key=item.get('job_key'))
         company_out['record_errors'] = result.get('record_errors',[])
         coverage = result["coverage"]
         prior = old_rows.get(company['company'], {})
@@ -4110,13 +4166,38 @@ def choose(company):
     return probe_official_inventory
 
 
+def source_failure_kind(exc):
+    while exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        if isinstance(status, int) and status >= 400:
+            if status in {403, 429}:
+                return f"HTTP_{status}"
+            return "HTTP_5XX" if status >= 500 else "HTTP_ERROR"
+        if isinstance(exc, requests.Timeout):
+            return "TIMEOUT"
+        if isinstance(exc, requests.ConnectionError):
+            return "UNREACHABLE"
+        if isinstance(exc, (ValueError, KeyError, TypeError)):
+            return "SCHEMA_CHANGED"
+        if exc.__cause__ is None:
+            return "INCOMPLETE" if isinstance(exc, NotCheckable) else "INTERNAL_ERROR"
+        exc = exc.__cause__
+    return "INTERNAL_ERROR"
+
+
 def collect_company(company: dict) -> tuple[dict, bool]:
     """An adapter owns enumeration; normalized observed jobs survive later errors."""
     fn = choose(company)
     _thread_local.collection_progress = {'company':company.get('company'),'jobs':{},'errors':[]}
+    _thread_local.source_deadline = time.monotonic() + SOURCE_TIMEOUT
     try:
         result = fn(company)
-        result['jobs'] = [j for j in result['jobs'] if location_matches(j.get('location'), company.get('company'))]
+        if not isinstance(result, dict) or not isinstance(result.get("jobs"), list):
+            raise TypeError("Invalid source result")
+        result['jobs'] = [
+            job for job in result['jobs']
+            if not isinstance(job, dict) or location_matches(job.get('location'), company.get('company'))
+        ]
         result.setdefault('reason',None)
         if _thread_local.collection_progress['errors']:
             result['coverage'] = 'PARTIAL'
@@ -4129,9 +4210,12 @@ def collect_company(company: dict) -> tuple[dict, bool]:
                 'retry_after_at':throttle_deadline(exc, utc_now()),
                 'collector':getattr(fn,'__name__','collector'),'inventory_count':None,'jobs':observed,
                 'reason':f'{type(exc).__name__}: {exc}; retained {len(observed)} validated observed jobs',
-                'source_url':(company.get('ats') or {}).get('inventory_url'),'record_errors':_thread_local.collection_progress['errors']}, True
+                'source_url':(company.get('ats') or {}).get('inventory_url'),
+                'failure_kind':source_failure_kind(exc),
+                'record_errors':_thread_local.collection_progress['errors']}, True
     finally:
         del _thread_local.collection_progress
+        del _thread_local.source_deadline
 
 
 def collect_batch(batch: str, workers: int = DEFAULT_WORKERS, only=None):

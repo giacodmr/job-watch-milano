@@ -37,7 +37,7 @@ jobs:
       - if: steps.validation.outputs.needed == 'true'
         run: python validate_job_watch_inputs.py
       - if: steps.validation.outputs.needed == 'true'
-        run: python -m unittest -q
+        run: python tools/offline_unittest.py -q
       - if: steps.validation.outputs.needed == 'true'
         run: python job_watch.py sync
       - if: steps.validation.outputs.needed == 'true'
