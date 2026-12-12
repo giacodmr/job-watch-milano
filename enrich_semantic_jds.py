@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 import json, re, html, hashlib
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock, local
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse, unquote
@@ -8,7 +10,37 @@ import requests
 ROOT=Path(__file__).resolve().parent
 BATCHES=("jw1","jw2","jw3","jw4")
 UA="Mozilla/5.0 (compatible; JobWatchSemanticEnricher/1.0)"
-s=requests.Session(); s.headers.update({"User-Agent":UA,"Accept-Language":"en-US,en;q=0.8"})
+def new_session():
+    session = requests.Session()
+    session.headers.update({"User-Agent": UA, "Accept-Language": "en-US,en;q=0.8"})
+    return session
+
+
+s = new_session()
+_fetch_thread = local()
+
+
+def http_session():
+    return getattr(_fetch_thread, "session", s)
+
+
+class DomainAdapter(requests.adapters.HTTPAdapter):
+    """Serialize a hostname even when two different ATS URLs redirect to it."""
+
+    def __init__(self):
+        super().__init__()
+        self.domains = {}
+        self.guard = Lock()
+
+    def send(self, request, **kwargs):
+        hostname = urlparse(request.url).hostname
+        with self.guard:
+            lock = self.domains.setdefault(hostname, Lock())
+        with lock:
+            response = super().send(request, **kwargs)
+            # Requests normally reads the body after the adapter returns.
+            response.content
+            return response
 
 class FetchError(Exception): pass
 
@@ -23,11 +55,11 @@ def clean_html(x):
     lines=[re.sub(r"\s+"," ",z).strip(" \t-•") for z in x.splitlines()]
     return "\n".join(z for z in lines if z)
 def get_json(url):
-    r=s.get(url,timeout=25)
+    r=http_session().get(url,timeout=25)
     if r.status_code>=400: raise FetchError(f"HTTP {r.status_code}")
     return r.json()
 def get_text(url):
-    r=s.get(url,timeout=25,allow_redirects=True)
+    r=http_session().get(url,timeout=25,allow_redirects=True)
     if r.status_code>=400: raise FetchError(f"HTTP {r.status_code}")
     return clean_html(r.text)
 
@@ -95,13 +127,19 @@ def lever(url,source_id,mapping):
     return text,api,"lever_detail"
 
 _ashby={}
+_ashby_locks={}
+_ashby_guard=Lock()
 def ashby(url,source_id,mapping):
     tenant=(mapping.get("ats") or {}).get("tenant")
     if not tenant: raise FetchError("no Ashby tenant")
-    if tenant not in _ashby:
-        api=f"https://api.ashbyhq.com/posting-api/job-board/{tenant}"
-        _ashby[tenant]=(api,get_json(api))
-    api,d=_ashby[tenant]; jobs=d.get("jobs") or []
+    with _ashby_guard:
+        lock = _ashby_locks.setdefault(tenant, Lock())
+    with lock:
+        if tenant not in _ashby:
+            api=f"https://api.ashbyhq.com/posting-api/job-board/{tenant}"
+            _ashby[tenant]=(api,get_json(api))
+        api,d=_ashby[tenant]
+    jobs=d.get("jobs") or []
     hit=next((x for x in jobs if str(x.get("id"))==str(source_id)),None)
     if hit is None:
         canon=url.rstrip("/")
@@ -120,14 +158,14 @@ def oracle(url, source_id, title):
     match = re.search(r'/sites/([A-Za-z0-9_]+)/job/([^/]+)', path)
     if not match or unquote(match.group(2)) != str(source_id):
         raise FetchError('Oracle URL/requisition ID mismatch')
-    response = s.get(url, timeout=25, allow_redirects=True)
+    response = http_session().get(url, timeout=25, allow_redirects=True)
     response.raise_for_status()
     backend = re.search(r'data-apibaseurl=["\']([^"\']+)', response.text, re.I)
     base = urlparse(html.unescape(backend.group(1))) if backend else urlparse(url)
     if base.scheme != 'https' or not (base.hostname or '').endswith('.oraclecloud.com'):
         raise FetchError('Oracle public backend not identified on official page')
     api = f'https://{base.netloc}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails'
-    detail = s.get(api, params={'onlyData':'true', 'expand':'all',
+    detail = http_session().get(api, params={'onlyData':'true', 'expand':'all',
         'finder':f'ById;Id="{source_id}",siteNumber={match.group(1)}'},
         headers={'Ora-Irc-Language':'en', 'REST-Framework-Version':'1'}, timeout=25)
     detail.raise_for_status()
@@ -144,7 +182,7 @@ def oracle(url, source_id, title):
     return text, detail.url, 'oracle_ce_external_detail'
 
 def fallback(url, title):
-    response=s.get(url,timeout=25,allow_redirects=True)
+    response=http_session().get(url,timeout=25,allow_redirects=True)
     response.raise_for_status()
     raw=response.text
     # Prefer structured official JobPosting text to navigation/legal boilerplate.
@@ -191,19 +229,32 @@ def fetch_candidates(batch, limit=20, root=None, fetch=False, exclude_keys=()):
     todo = [r for r in project_batch(batch, root)['queue'] if r['job_key'] not in excluded][:limit]
     mapping = read(f'ats_mapping_{batch}.json', {}, root)
     byco = {x['company']:x for x in mapping.get('companies',[])}
-    result = []
-    for rec in todo:
-        if not allowed(rec['company'], rec.get('location'), root): continue
-        rec = dict(rec)
-        if fetch:
-            try:
-                text, source, method = fetch_jd(rec, byco.get(rec['company'], {}))
-                rec['jd'] = {'text':text, 'source_url':source, 'method':method, 'fetched_at':now(),
-                             'text_sha256': hashlib.sha256(text.encode()).hexdigest()}
-            except Exception as exc:
-                rec['jd_error'] = str(exc)[:500]
-        result.append(rec)
-    return result
+    candidates = [dict(rec) for rec in todo if allowed(rec['company'], rec.get('location'), root)]
+    if not fetch or not candidates:
+        return candidates
+
+    adapter = DomainAdapter()
+
+    def start_worker():
+        session = new_session()
+        for scheme in ("https://", "http://"):
+            session.mount(scheme, adapter)
+        _fetch_thread.session = session
+
+    def enrich(rec):
+        try:
+            text, source, method = fetch_jd(rec, byco.get(rec['company'], {}))
+            rec['jd'] = {'text':text, 'source_url':source, 'method':method, 'fetched_at':now(),
+                         'text_sha256':hashlib.sha256(text.encode()).hexdigest()}
+        except Exception as exc:
+            rec['jd_error'] = str(exc)[:500]
+        return rec
+
+    try:
+        with ThreadPoolExecutor(max_workers=3, initializer=start_worker) as pool:
+            return list(pool.map(enrich, candidates))
+    finally:
+        adapter.close()
 
 if __name__ == '__main__':
     raise SystemExit('Use semantic_worker.py select <batch> --fetch for just-in-time JD packets')
