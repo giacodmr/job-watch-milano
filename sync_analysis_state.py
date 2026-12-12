@@ -11,6 +11,24 @@ ROOT = Path(__file__).resolve().parent
 BATCHES = ("jw1", "jw2", "jw3", "jw4")
 OPEN_STATUSES = {"NEW", "STILL_OPEN", "UPDATED"}
 
+# Exact operational titles only. Extra qualifications or mixed roles require review.
+HANDS_ON_TITLE = re.compile(
+    r"(?:data cent(?:er|re) engineering operations (?:senior )?technician(?: - aws owned dc, dceo)?|"
+    r"critical facilities technician(?:, data cent(?:er|re) engineering operations \(dceo\))?|"
+    r"data cent(?:er|re) technician(?:, dcc communities)?|"
+    r"reliability maintenance engineering technician(?:, amzl)?|"
+    r"warehouse (?:operative|associate)|magazziniere|addetto al magazzino|"
+    r"manutentore (?:elettrico|meccanico)|maintenance (?:electrician|mechanic))",
+    re.I,
+)
+
+
+def hands_on_role(job, decision, user):
+    if user or decision or not HANDS_ON_TITLE.fullmatch(str(job.get("title") or "").strip()):
+        return False
+    return (not job.get("l68_evidence_hint") and not job.get("l68_requirement_location_hint")
+            and all(job.get(field) in (None, "", "NO") for field in ("l68_status", "l68_status_hint")))
+
 # Conservative, unambiguous title-only exclusions. Queue-noise policy refreshed 2026-10-01. There is deliberately no
 # positive-title whitelist and no Manager/Senior/Lead exclusion.
 HARD_EXCLUSION_RULES = (
@@ -504,6 +522,19 @@ def project_batch(batch: str, root=None, *, memory_override=None, at=None) -> di
             if field in job:
                 rec[field] = job.get(field)
 
+        if not exclusion and hands_on_role(job, decision, user_decision):
+            exclusion = "hands_on_operations_title"
+        global_exclusions = {
+            "m_and_a_title_user_exclusion", "outside_target_geography", "internship",
+            "salary_below_floor", "hands_on_operations_title",
+        }
+        exclude_by_title = exclusion in global_exclusions or (
+            exclusion and not priority_company and not re.search(
+                r"(?:l\.?\s*68\s*/\s*99|law\s*68\s*/\s*99|protected categor|categorie protette|categoria protetta)",
+                str(job.get("title") or ""), re.I,
+            )
+        )
+
         if effective_user_decision == "NOT_INTERESTED":
             rec.update({
                 "needs_analysis": False,
@@ -539,11 +570,7 @@ def project_batch(batch: str, root=None, *, memory_override=None, at=None) -> di
                 "analyzed_at": user_decision.get("decided_at"),
             })
             preserved += 1
-        elif exclusion and (exclusion in {"m_and_a_title_user_exclusion", "outside_target_geography", "internship", "salary_below_floor"} or (not priority_company and not re.search(
-            r"(?:l\.?\s*68\s*/\s*99|law\s*68\s*/\s*99|protected categor|categorie protette|categoria protetta)",
-            str(job.get("title") or ""),
-            re.I,
-        ))):
+        elif exclude_by_title:
             rec.update({
                 "needs_analysis": False,
                 "analysis_status": "ANALYZED",

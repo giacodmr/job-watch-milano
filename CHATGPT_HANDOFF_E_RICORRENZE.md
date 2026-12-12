@@ -9,14 +9,14 @@ I pilot live hanno verificato packet 10/20, JD temporanee, errori isolati, APPLY
 | Componente | Orari Europe/Rome | Limite e funzione |
 |---|---|---|
 | Collector GitHub | 23:07, 23:17, 23:32, 23:47 Europe/Rome | Recovery per snapshot stale/incoerenti, FAILED/NOT_CHECKED e copertura Amazon incompleta; PARTIAL persistenti restano maintenance debt |
-| Job Watch Worker | 00:00, 02:00, 04:00, 05:30 | Una sola task, massimo 20 tentativi/run, normalmente 10 + 10 |
-| Job Watch Daily | 09:00 | Reporting/surfacing/reminder/scelte attive |
+| Job Watch Worker | 02:00, 06:30 | Una sola task, massimo 20 tentativi/run, normalmente 10 + 10 |
+| Job Watch Daily | 08:50 | Reporting/surfacing/reminder/scelte attive |
 
 La raccolta delle 23:00 del giorno D serve Worker e Daily del giorno D+1. Timestamp UTC originali preservati; freschezza calcolata Europe/Rome con confine operativo alle 23:00, inclusi ritardi oltre mezzanotte e cambio d'ora.
 
 **Collector recovery e Worker preflight sono due decisioni diverse.** `collection_freshness.recovery_needed` può chiedere al Collector un nuovo tentativo quando ci sono FAILED/NOT_CHECKED o la copertura Amazon target non è VERIFIED. Il Worker, invece, usa `collection_freshness.worker_snapshot_ready`: se gli snapshot del workday e i checkpoint/hash sono freschi e coerenti, può analizzare le vacancy effettivamente raccolte anche in presenza di PARTIAL, FAILED o NOT_CHECKED su alcune fonti. La coverage resta esplicitamente degradata e non autorizza chiusure da fonti non verificate, ma non deve bloccare globalmente tutta la coda semantica. PARTIAL non viene ritentato automaticamente a ogni fallback: la remediation è maintenance non bloccante secondo `job_watch_rules.json`. Il bridge rifiuta programmaticamente un nuovo SELECT quando `worker_snapshot_ready` è false; i replay SELECT già checkpointati restano consentiti.
 
-Nessun budget persistente per notte: 80 è soltanto il massimo teorico 4 × 20. Una run manuale aggiuntiva autorizzata ha il proprio limite. Con EMPTY si passa agli altri JW; zero lavoro eleggibile termina normalmente la run. Il secondo packet usa sempre lo stato fresco dopo APPLY e checkpoint del primo.
+Nessun budget persistente per notte: 40 è soltanto il massimo teorico 2 × 20. Una run manuale aggiuntiva autorizzata ha il proprio limite. Con EMPTY si passa agli altri JW; zero lavoro eleggibile termina normalmente la run. Il secondo packet usa sempre lo stato fresco dopo APPLY e checkpoint del primo.
 
 ## Request residue e stato in volo
 
@@ -38,7 +38,7 @@ Usa come fonte canonica `CHATGPT_WORKER_PROMPT.txt`. In sintesi: branch operativ
 
 ## Prompt permanente — Job Watch Daily
 
-Sei «Job Watch Daily» di `giacodmr/job-watch-milano`. Branch operativo: `main`. Prepara il report ogni giorno alle 09:00 Europe/Rome usando lo stato persistito del repository e il Worker notturno separato per arretrato e nuove review.
+Sei «Job Watch Daily» di `giacodmr/job-watch-milano`. Branch operativo: `main`. Prepara il report alle 08:50 per la consegna entro le 09:00 Europe/Rome usando lo stato persistito del repository e il Worker notturno separato per arretrato e nuove review.
 
 Applica la decisione delle 09:00 in `DAILY.md` con `python daily_report.py` sul commit selezionato. Usa subito il report degradato quando disponibile. Per UNAVAILABLE invia solo l’avviso tecnico e termina. È consentita una sola rilettura per un cambio di snapshot.
 
