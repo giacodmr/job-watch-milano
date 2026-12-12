@@ -6,6 +6,16 @@ ChatGPT supplies the actual semantic judgment; Actions only fetches, validates a
 
 ## Batch protocol
 
+For an ordinary review, read `.job_watch_bridge/ready.json` on `main` first. The
+Collector prepares up to 10 records after publishing a coherent snapshot. A
+published APPLY with saved decisions prepares the next packet. Both use the
+existing writer slot. The ready file contains the current SELECT receipt and
+no descriptions. Download its artifact and pass its `request_id` as the
+APPLY `parent_request_id`. Its originating workflow attempt must be successful.
+The bridge checks the exact run, attempt, workflow, artifact, hash and current
+snapshot. If the ready file is absent, EMPTY, stale, or the artifact is expired,
+use manual SELECT. No request file is needed for an automatic SELECT.
+
 Write one request per commit under `.job_watch_bridge/requests/<request_id>.json`.
 IDs contain letters, digits, underscores or hyphens and are at most 120 characters.
 Process one request at a time and verify its remote checkpoint before the next request.

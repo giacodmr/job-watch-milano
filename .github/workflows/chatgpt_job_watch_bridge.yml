@@ -200,3 +200,11 @@ jobs:
           path: |
             /tmp/job-watch-bridge-*.json
             /tmp/job-watch-packet.json
+      - name: Prepare the next semantic packet
+        if: steps.request.outputs.action == 'apply' && steps.publish.outcome == 'success'
+        continue-on-error: true
+        uses: ./.github/actions/prepare-job-watch-packet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          after-apply: 'true'
