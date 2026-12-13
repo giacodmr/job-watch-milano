@@ -10,8 +10,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 BATCHES = ('jw1', 'jw2', 'jw3', 'jw4')
 REGISTRIES = [f'job_memory_{b}.json' for b in BATCHES]
-DERIVED = ['daily_worklist.json','job_watch_audit.json','job_watch_healthcheck.json','job_watch_summary.txt','pipeline_execution.json','daily_activity.json','rejected_daily_updates.json']
-WORKER_DERIVED = ['daily_worklist.json','job_watch_audit.json','job_watch_healthcheck.json','job_watch_summary.txt']
+DAILY_REPORT = 'job_watch_daily_report.json'
+WORKER_DERIVED = ['daily_worklist.json','job_watch_audit.json','job_watch_healthcheck.json','job_watch_summary.txt',DAILY_REPORT]
+DERIVED = WORKER_DERIVED + ['pipeline_execution.json','daily_activity.json','rejected_daily_updates.json']
+
+
+def refresh_daily_report():
+    from daily_report import read_report
+    from pipeline_state import atomic_json
+
+    atomic_json(ROOT / DAILY_REPORT, read_report(ROOT))
 
 
 def project_state():
@@ -20,6 +28,7 @@ def project_state():
     for batch in BATCHES:
         invoke('audit_job_watch', 'write_batch_metrics', batch)
     invoke('certify_job_watch', 'main')
+    refresh_daily_report()
     return True
 
 
@@ -273,6 +282,8 @@ def stage(name, *, force=False):
     if attempt('certification',lambda:invoke('certify_job_watch','main'),root=ROOT) is None:
         record_error('GLOBAL_FATAL_ERROR','certification','CERTIFIER_UNAVAILABLE','Repair missing or broken certification entrypoint',root=ROOT,file='certify_job_watch.py')
         certify_fallback()
+    else:
+        refresh_daily_report()
     return not any(e['category'] == 'GLOBAL_FATAL_ERROR' for e in load('pipeline_execution.json',{'errors':[]},ROOT)['errors'])
 
 
@@ -288,6 +299,7 @@ def certify_fallback():
     atomic_json(ROOT/'job_watch_healthcheck.json',health)
     text = 'JOB WATCH RUN: BLOCKED_GLOBAL\nDAILY_COMPLETE: false\nFULL_SEMANTIC_COMPLETE: false\n'+'\n'.join(str(t) for t in tasks)+'\n'
     (ROOT/'job_watch_summary.txt').write_text(text)
+    refresh_daily_report()
     print(text)
 
 

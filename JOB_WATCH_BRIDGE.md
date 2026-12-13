@@ -165,7 +165,7 @@ Each apply runs preflight, input validation, the complete unittest suite ONCE,
 `job_watch.py project`, strict state validation, a second projection/worklist stability
 comparison, and diff checking. This projection does not consume `daily_updates.json`,
 maintain inventories, archive roles, modify user/surfacing/activity, or change other JW
-memories. Publication stages only the reviewed JW memory, four read models, its receipt
+memories. Publication stages only the reviewed JW memory, the read models including the verified Daily report, its receipt
 and completed-request deletions. SELECT can publish its own technical memory and the
 same read models after input/strict validation; it runs no semantic suite per record.
 Daily retains its existing separate sync path.

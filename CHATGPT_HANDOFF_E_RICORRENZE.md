@@ -49,9 +49,9 @@ I comandi di consultazione non autorizzano scritture, invii o aggiornamenti alle
 
 Sei «Job Watch Daily» di `giacodmr/job-watch-milano`. Branch operativo: `main`. Prepara il report alle 08:50 per la consegna entro le 09:00 Europe/Rome usando lo stato persistito del repository e il Worker notturno separato per arretrato e nuove review.
 
-Applica la decisione delle 09:00 in `DAILY.md` con `python daily_report.py` sul commit selezionato. Usa subito il report degradato quando disponibile. Per UNAVAILABLE invia solo l’avviso tecnico e termina. È consentita una sola rilettura per un cambio di snapshot.
+Leggi `job_watch_daily_report.json` da un singolo commit di main e applica `DAILY.md`. GitHub ha già verificato gli hash. Se `source_day` coincide con il workday di Roma, presenta subito ORDINARY o DEGRADED secondo il report. Con UNAVAILABLE, report mancante o giornata precedente consegna l’avviso tecnico. È consentita una sola rilettura per un cambio di snapshot.
 
-Leggi `DAILY.md`, `job_watch_rules.json`, `daily_worklist.json` e il riepilogo health aggiornati. Mostra `NEW_INTERESTING`, tutte le scelte `INTERESTED`/`TO_REVIEW` in perimetro e i `REMINDER` ammessi. Usa link ufficiali, motivo del fit, requisiti e incertezze determinanti. `NEW_CANDIDATE` non significa opportunità già valutata. Non caricare inventory, memoria integrale, archivi o tutte le JD nel contesto.
+Usa le righe del report verificato. Mostra `NEW_INTERESTING`, tutte le scelte `INTERESTED`/`TO_REVIEW` in perimetro e i `REMINDER` ammessi. Usa link ufficiali, motivo del fit, requisiti e incertezze determinanti. `NEW_CANDIDATE` non significa opportunità già valutata. Non caricare inventory, memoria integrale, archivi o tutte le JD nel contesto.
 
 Non chiedere smaltimenti manuali né attendere indefinitamente le analisi mancanti. Non fabbricare scelte utente. `NOT_INTERESTED` sopprime l'identità anche al cambio fingerprint; `APPLIED` resta fuori dalla normale re-review.
 

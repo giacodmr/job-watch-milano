@@ -302,6 +302,7 @@ class BridgeTests(unittest.TestCase):
     def test_worker_projection_never_consumes_daily_updates_or_maintains_sources(self):
         import job_watch
         import state_maintenance
+        self.enterContext(patch('daily_report.now', return_value='2026-10-03T07:00:00Z'))
         _,path,req = self.packet_request(10)
         self.f.put('daily_updates.json',{'snapshot':{},'user_decisions':{'JW3::0':{'decision':'APPLIED'}}})
         protected = ['daily_updates.json','daily_activity.json','amazon_target_check.json']
@@ -313,8 +314,15 @@ class BridgeTests(unittest.TestCase):
         with patch.object(job_watch,'apply_updates',side_effect=AssertionError('Daily consumed')),patch.object(state_maintenance,'maintain_batch',side_effect=AssertionError('Inventory changed')):
             self.assertTrue(job_watch.project_state())
         first = (self.root/'daily_worklist.json').read_bytes()
+        from daily_report import read_report
+        report = self.f.get(job_watch.DAILY_REPORT)
+        self.assertEqual(report, read_report(self.root))
+        self.assertEqual(report['source_day'], '2026-10-03')
+        self.assertEqual(len(report['records']), 10)
+        self.assertIn(job_watch.DAILY_REPORT, job_watch.WORKER_DERIVED)
         self.assertTrue(job_watch.project_state())
         self.assertEqual(first,(self.root/'daily_worklist.json').read_bytes())
+        self.assertEqual(report, self.f.get(job_watch.DAILY_REPORT))
         self.assertEqual(before,{name:(self.root/name).read_bytes() for name in protected})
 
     def test_full_jd_in_request_and_id_injection_are_rejected(self):
