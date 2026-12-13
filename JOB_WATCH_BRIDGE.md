@@ -12,9 +12,17 @@ published APPLY with saved decisions prepares the next packet. Both use the
 existing writer slot. The ready file contains the current SELECT receipt and
 no descriptions. Download its artifact and pass its `request_id` as the
 APPLY `parent_request_id`. Its originating workflow attempt must be successful.
-The bridge checks the exact run, attempt, workflow, artifact, hash and current
-snapshot. If the ready file is absent, EMPTY, stale, or the artifact is expired,
-use manual SELECT. No request file is needed for an automatic SELECT.
+Use the receipt in the ready file to check the packet identity, membership,
+snapshot and SHA-256 of the downloaded JSON bytes. Then review the descriptions
+and submit APPLY. APPLY checks the published receipt, exact run and attempt,
+workflow, artifact, hash, workday and current source and memory snapshot. It
+also rechecks vacancy eligibility. The client can use the published snapshot
+directly for a ready packet. Recomputing snapshot input hashes in the client
+belongs to the preflight for a new manual SELECT.
+
+If the ready file is absent, EMPTY, stale, or the artifact is expired, use
+manual SELECT after the Worker preflight. An automatic SELECT has no request
+file.
 
 Write one request per commit under `.job_watch_bridge/requests/<request_id>.json`.
 IDs contain letters, digits, underscores or hyphens and are at most 120 characters.
@@ -157,7 +165,7 @@ Each apply runs preflight, input validation, the complete unittest suite ONCE,
 `job_watch.py project`, strict state validation, a second projection/worklist stability
 comparison, and diff checking. This projection does not consume `daily_updates.json`,
 maintain inventories, archive roles, modify user/surfacing/activity, or change other JW
-memories. Publication stages only the reviewed JW memory, four read models, its receipt
+memories. Publication stages only the reviewed JW memory, the read models including the verified Daily report, its receipt
 and completed-request deletions. SELECT can publish its own technical memory and the
 same read models after input/strict validation; it runs no semantic suite per record.
 Daily retains its existing separate sync path.

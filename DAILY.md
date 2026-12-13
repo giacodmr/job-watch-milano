@@ -1,10 +1,10 @@
 # Job Watch Daily
 
-Le business rule canoniche restano in `job_watch_rules.json`. La Daily legge soltanto quel file, `daily_worklist.json` e il riepilogo health. Non caricare inventory, memoria integrale, archivio o JD complete nel contesto della chat.
+Le business rule canoniche restano in `job_watch_rules.json`. Per la consegna la Daily legge `job_watch_daily_report.json` da GitHub main. Il report contiene solo le righe già utilizzabili e i dati necessari per interpretarle. Conserva il relativo SHA per la verifica prima della patch.
 
 ## Decisione delle 09:00 Europe/Rome
 
-Usa un solo commit di main. Esegui `python daily_report.py` in lettura sul checkout o applica la stessa regola ai tre file autorizzati. Confronta snapshot completo, hash SHA-256 dei byte di regole e worklist con health, identità della raccolta e giornata delle quattro fonti JW e di Amazon. La giornata cambia alle 23:00 di Roma. Se mancano prove di coerenza, tratta il report come indisponibile.
+GitHub esegue la stessa verifica di `python daily_report.py` al termine della proiezione e pubblica il risultato nello stesso commit dei dati. Lo script confronta gli hash originali, l’identità della raccolta e la giornata dei batch e di Amazon. In chat verifica che `source_day` coincida con il giorno operativo corrente Europe/Rome, con confine alle 23:00. Usa direttamente `mode`, `records`, `coverage` e `gaps` del report. Se il file manca, è illeggibile o appartiene a un giorno precedente, indica che il report corrente è indisponibile.
 
 - **ORDINARY**. Presenta le posizioni pronte. Se l'elenco è vuoto, puoi dire che oggi non ci sono opportunità da segnalare.
 - **DEGRADED**. Invia subito le posizioni disponibili e gli avvisi sulle scelte attive, con copertura e limiti. Se mancano le analisi, specifica che la valutazione è in corso. Rinvia discovery e verifiche residue al percorso ordinario senza attendere il Collector. Le righe con `review_deferred` restano visibili come scelte personali in attesa.
@@ -14,13 +14,13 @@ Controlla l'avvenuta consegna prima di registrare le singole segnalazioni. In ca
 
 ## Elaborazione con snapshot utilizzabile
 
-1. Verifica lo snapshot e la giornata operativa Europe/Rome: la raccolta delle 23:00 del giorno precedente serve la Daily delle 09:00 del giorno successivo. Se cambia durante il lavoro, ricarica la worklist prima di inviare aggiornamenti.
+1. Verifica lo snapshot e la giornata operativa Europe/Rome: la raccolta delle 23:00 del giorno precedente serve la Daily delle 09:00 del giorno successivo. Se cambia durante il lavoro, rileggi il report pubblicato prima di inviare aggiornamenti.
 2. Mostra le `NEW_INTERESTING`, tutte le scelte `INTERESTED` e `TO_REVIEW` in perimetro, e i `REMINDER`. Per ogni opportunità mostrata includi sempre il link diretto ufficiale (`canonical_url`, oppure `apply_url` se è l'unico link valido) e `First time seen`, ricavato da `first_seen_at` e reso in Europe/Rome. `First time seen` indica la prima rilevazione da parte di Job Watch, non va confuso con la data di pubblicazione dell'azienda. Se una fonte ufficiale espone anche una data di pubblicazione affidabile, può essere mostrata separatamente come `Published`; non inferirla né sostituirla a `first_seen_at`. Se `first_seen_at` manca, scrivi `non disponibile` invece di inventarlo. Per scelte attive chiuse/non verificabili, mostra un breve avviso di lifecycle. Aggiungi una riga coverage/health; il debito semantico resta interno.
 3. Le `NEW_CANDIDATE` sono una selezione di massimo 20 vacancy dal nuovo snapshot, non un inventario da mostrare. Recupera la JD ufficiale solo per una vacancy realmente da analizzare. Non salvare il testo. I risultati interessanti diventeranno `NEW_INTERESTING` al sync successivo. Nessun limite alle nuove opportunità valide già valutate.
 4. “Già vista” significa effettivamente comunicata in chat. Non marcare come surfaced le vacancy raccolte, analizzate o soltanto presenti nella worklist. I reminder high-fit sono ammessi una volta al giorno, solo nei tre giorni dal primo surfacing noto; non estendere la finestra a ogni reminder. Le variazioni tecniche del fingerprint non bastano a riaprire il reporting. Un cambiamento materiale nei contenuti semanticamente valutati può essere indicato con `material_change: true` nella decisione.
 5. `NOT_INTERESTED` sopprime l'identità anche se cambia fingerprint. `APPLIED` conserva la scelta e resta fuori dalla Daily e dalla normale re-review. Non generare APPLIED_UPDATE. Le scelte precedenti non vanno eliminate quando la vacancy chiude.
 6. Esegui la ricerca autonoma leggera per batch e registra query, data, fonte e risultato reali. Una scoperta deve entrare nell'inventory ufficiale del batch con ID, URL, fingerprint, `first_seen_at` e summary riconciliati. ATS maintenance/deep discovery restano settimanali.
-7. Invia una patch piccola con lo snapshot copiato dalla worklist, quindi esegui `python job_watch.py sync`. Leggi il nuovo health persistito: DAILY_COMPLETE riguarda selezione Daily/reporting/ricerca/copertura; FULL_SEMANTIC_COMPLETE richiede anche debito zero. Non fabbricare evidenze per ottenere COMPLETE.
+7. Invia una patch piccola con lo snapshot copiato dal report, quindi esegui `python job_watch.py sync`. Leggi il nuovo health persistito: DAILY_COMPLETE riguarda selezione Daily/reporting/ricerca/copertura; FULL_SEMANTIC_COMPLETE richiede anche debito zero. Non fabbricare evidenze per ottenere COMPLETE.
 
 Le sezioni della patch sono comandi, non nomi di file persistenti. Il sync aggiorna solo le memorie interessate, conserva le sezioni indipendenti e registra ricevute di replay:
 
