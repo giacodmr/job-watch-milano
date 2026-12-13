@@ -1,60 +1,73 @@
 {
   "version": "2.0",
-  "request_id": "auto-48996876660-1",
-  "request_sha256": "881a5b227dc3a88a7394d13cdbd5251a5bdbfb679db95f97c0dccbef0a684782",
-  "created_at": "2026-12-12T16:21:10Z",
+  "request_id": "auto-49071885600-1",
+  "request_sha256": "4281e0dc4c8294a66a45e7eb707fee2d203162bee0b8d9ac61ba35b988eaddd2",
+  "created_at": "2026-12-13T05:37:06Z",
   "action": "select",
-  "batch": "jw3",
-  "status": "READY",
+  "batch": "jw2",
+  "status": "PARTIAL",
   "record_count": 10,
-  "ready_count": 10,
+  "ready_count": 9,
   "job_keys": [
-    "Webuild::1463323733",
-    "Webuild::1266129201",
-    "Webuild::1255465001",
-    "Webuild::1436334333",
-    "Webuild::1435453533",
-    "Webuild::1382999233",
-    "Webuild::1447669533",
-    "Webuild::1455745433",
-    "Webuild::1456357733",
-    "Webuild::1456343233"
+    "Amazon::10627490",
+    "KPMG::820295402",
+    "KPMG::1372478457",
+    "Amazon::10620896",
+    "Amazon::10621774",
+    "Amazon::10624463",
+    "Amazon::10627164",
+    "Amazon::10626927",
+    "Amazon::10589892",
+    "Amazon::10621234"
   ],
-  "fetch_errors": {},
-  "technical_retry": {},
-  "fingerprints": {
-    "Webuild::1463323733": "0fffabd85da6aad0",
-    "Webuild::1266129201": "435e201397a1daa4",
-    "Webuild::1255465001": "782d4c1aee6b54c9",
-    "Webuild::1436334333": "ac5fe514f9469e62",
-    "Webuild::1435453533": "26cc5585cd91f34b",
-    "Webuild::1382999233": "e66593c5da42de17",
-    "Webuild::1447669533": "3b184ebacfcad3ac",
-    "Webuild::1455745433": "05a0aa82ecfe8f03",
-    "Webuild::1456357733": "322e36a92b74d039",
-    "Webuild::1456343233": "f9ab05061168e9ff"
+  "fetch_errors": {
+    "Amazon::10627490": "official page does not expose a matching job description"
   },
-  "select_run_id": 48996876660,
+  "technical_retry": {
+    "Amazon::10627490": {
+      "evidence": {
+        "fingerprint": "8311d50750bafd95",
+        "source_url": "https://www.amazon.jobs/en/jobs/10627490/brand-manager-live-events-sports-marketing-prime-video-international"
+      },
+      "attempts": 1,
+      "last_failure_at": "2026-12-13T05:37:06Z",
+      "retry_from": "2026-12-14",
+      "status": "RETRY_PENDING"
+    }
+  },
+  "fingerprints": {
+    "Amazon::10627490": "8311d50750bafd95",
+    "KPMG::820295402": "2321d2f194264ffd",
+    "KPMG::1372478457": "45789470b33130d4",
+    "Amazon::10620896": "816e519499ca41f2",
+    "Amazon::10621774": "a24328a486f08cb1",
+    "Amazon::10624463": "ae07aca31ecbb675",
+    "Amazon::10627164": "625a76fef9954297",
+    "Amazon::10626927": "0e8b124f27f3f6bc",
+    "Amazon::10589892": "6a94534a3e927eed",
+    "Amazon::10621234": "81a30770f8cec8a0"
+  },
+  "select_run_id": 49071885600,
   "select_run_attempt": 1,
   "snapshot": {
-    "current_jobs_jw3.json": "829ca171d5e4f70898d2f521c8a169e4f6895b5bd530c28a534796599726afa0",
-    "job_memory_jw3.json": "a90e69e6208f34d3fae4e08fe847187e121978237e13c4d21094763cf49853c2",
+    "current_jobs_jw2.json": "6633863e36bc78fdb060c03e57ebe665f2b086e8f56aac4589979a2946b3cfd3",
+    "job_memory_jw2.json": "99ee5349cbe77bca8722ff78a166e1c317b6b7a76cbaf46dd30b0849a4596b94",
     "job_watch_rules.json": "7140dde19066e0c2186937f41c75b42ee600e5081248840f140dc138e217b97a",
     "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16",
     "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38"
   },
   "source_snapshot": {
-    "current_jobs_jw3.json": "829ca171d5e4f70898d2f521c8a169e4f6895b5bd530c28a534796599726afa0",
-    "job_memory_jw3.json": "a90e69e6208f34d3fae4e08fe847187e121978237e13c4d21094763cf49853c2",
+    "current_jobs_jw2.json": "6633863e36bc78fdb060c03e57ebe665f2b086e8f56aac4589979a2946b3cfd3",
+    "job_memory_jw2.json": "37e16a5e532696f62983610370669d4b94d40dcf5ca83297b1033993f55d1b95",
     "job_watch_rules.json": "7140dde19066e0c2186937f41c75b42ee600e5081248840f140dc138e217b97a",
     "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16",
     "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38"
   },
-  "artifact_name": "job-watch-packet-48996876660-1",
-  "packet_sha256": "db08f7b03b336ba695824946e62292a698bce383ee1942a5c15dfcadd7b9275c",
-  "artifact_id": 16625928338,
+  "artifact_name": "job-watch-packet-49071885600-1",
+  "packet_sha256": "75e0eb2e207e4ee79cfa41cb86b71d28a1d565251a0b7996b589293770504cdb",
+  "artifact_id": 16658736444,
   "automatic": {
-    "workflow": ".github/workflows/chatgpt_job_watch_bridge.yml",
-    "head_sha": "186cc29c7f2232fd50d00942ab2372427ca62c33"
+    "workflow": ".github/workflows/collect_jobs.yml",
+    "head_sha": "8cb085ce2ff8c41d96a20387b5bdcf1c6eb827df"
   }
 }
