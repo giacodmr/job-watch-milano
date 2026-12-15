@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "generated_at": "2026-12-15T01:08:48Z",
+  "generated_at": "2026-12-15T01:11:57Z",
   "run_id": "ea559f80649e773f5d42c927",
   "snapshot": {
     "run_id": "ea559f80649e773f5d42c927",
@@ -26,7 +26,7 @@
     }
   },
   "status": "NEEDS_REVIEW",
-  "worklist_sha256": "06df73eb23373f58d0e4caedd226d0267e8310f652c6c52d68fb118d79f2cf17",
+  "worklist_sha256": "b36dfeba1afb2892e697bb701209dd35d6878ff0977ef5654882cce17be46a7e",
   "collection_status": "COMPLETE_WITH_WARNINGS",
   "DAILY_COMPLETE": false,
   "FULL_SEMANTIC_COMPLETE": false,
@@ -37,28 +37,22 @@
   "batches": {
     "JW1": {
       "status": "NEEDS_REVIEW",
-      "processable_semantic_pending": 17,
+      "processable_semantic_pending": 9,
       "jd_retry_deferred": 2,
       "jd_unavailable": 1,
       "daily_complete": false,
       "full_semantic_complete": false,
       "gpt_run_certified": false,
-      "actionable_delta_pending": 5,
-      "reporting_pending": 5,
-      "historical_backlog_remaining": 15,
+      "actionable_delta_pending": 0,
+      "reporting_pending": 6,
+      "historical_backlog_remaining": 12,
       "failed": 8,
       "not_checked": 0,
       "remaining_work": [
         {
           "batch": "JW1",
-          "action": "SEMANTIC_REVIEW",
-          "count": 5,
-          "reason": "Review exact current fingerprints in daily worklist"
-        },
-        {
-          "batch": "JW1",
           "action": "REPORT_OPPORTUNITIES",
-          "count": 5,
+          "count": 6,
           "reason": "Show decided opportunities/material updates; persist surfaced fingerprints"
         },
         {
@@ -115,12 +109,18 @@
       "daily_complete": false,
       "full_semantic_complete": false,
       "gpt_run_certified": false,
-      "actionable_delta_pending": 0,
+      "actionable_delta_pending": 1,
       "reporting_pending": 0,
-      "historical_backlog_remaining": 28,
+      "historical_backlog_remaining": 27,
       "failed": 2,
       "not_checked": 0,
       "remaining_work": [
+        {
+          "batch": "JW3",
+          "action": "SEMANTIC_REVIEW",
+          "count": 1,
+          "reason": "Review exact current fingerprints in daily worklist"
+        },
         {
           "batch": "JW3",
           "action": "AUTONOMOUS_SEARCH",
@@ -136,12 +136,18 @@
       "daily_complete": false,
       "full_semantic_complete": false,
       "gpt_run_certified": false,
-      "actionable_delta_pending": 0,
+      "actionable_delta_pending": 2,
       "reporting_pending": 7,
-      "historical_backlog_remaining": 25,
+      "historical_backlog_remaining": 23,
       "failed": 13,
       "not_checked": 0,
       "remaining_work": [
+        {
+          "batch": "JW4",
+          "action": "SEMANTIC_REVIEW",
+          "count": 2,
+          "reason": "Review exact current fingerprints in daily worklist"
+        },
         {
           "batch": "JW4",
           "action": "REPORT_OPPORTUNITIES",
@@ -182,11 +188,11 @@
       "NOT_CHECKED": 0
     }
   },
-  "daily_actionable_remaining": 37,
-  "processable_semantic_pending": 183,
+  "daily_actionable_remaining": 36,
+  "processable_semantic_pending": 175,
   "jd_retry_deferred": 2,
   "jd_unavailable": 3,
-  "historical_backlog_remaining": 170,
+  "historical_backlog_remaining": 164,
   "source_failures": 26,
   "partial_sources": 117,
   "error_counts": {
@@ -1666,14 +1672,8 @@
   "remaining_work": [
     {
       "batch": "JW1",
-      "action": "SEMANTIC_REVIEW",
-      "count": 5,
-      "reason": "Review exact current fingerprints in daily worklist"
-    },
-    {
-      "batch": "JW1",
       "action": "REPORT_OPPORTUNITIES",
-      "count": 5,
+      "count": 6,
       "reason": "Show decided opportunities/material updates; persist surfaced fingerprints"
     },
     {
@@ -1706,8 +1706,20 @@
     },
     {
       "batch": "JW3",
+      "action": "SEMANTIC_REVIEW",
+      "count": 1,
+      "reason": "Review exact current fingerprints in daily worklist"
+    },
+    {
+      "batch": "JW3",
       "action": "AUTONOMOUS_SEARCH",
       "reason": "Search official sources; record actual query/date/source/result in activity"
+    },
+    {
+      "batch": "JW4",
+      "action": "SEMANTIC_REVIEW",
+      "count": 2,
+      "reason": "Review exact current fingerprints in daily worklist"
     },
     {
       "batch": "JW4",
