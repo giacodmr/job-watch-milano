@@ -1,60 +1,84 @@
 {
   "version": "2.0",
-  "request_id": "auto-49688694917-1",
-  "request_sha256": "4ae1255f3b16caa3ed99dfb9fe79809fd169c9f1c5f9ad5b65639a814f84e572",
-  "created_at": "2026-12-16T01:06:59Z",
+  "request_id": "auto-49690015663-1",
+  "request_sha256": "3625e22012e2497ee049fff98321ff63e7a760285bac511ffe4d238932e93dd2",
+  "created_at": "2026-12-16T01:09:30Z",
   "action": "select",
   "batch": "jw2",
-  "status": "READY",
+  "status": "PARTIAL",
   "record_count": 10,
-  "ready_count": 10,
+  "ready_count": 8,
   "job_keys": [
-    "Amazon::10592095",
-    "Amazon::10605843",
-    "Amazon::10626983",
-    "Amazon::10615573",
-    "Amazon::10629423",
-    "Amazon::10630403",
-    "Amazon::10626684",
-    "Amazon::10626695",
-    "Amazon::10630398",
-    "Amazon::10630396"
+    "Amazon::10558910",
+    "Amazon::10597526",
+    "Amazon::10616332",
+    "Amazon::10568660",
+    "Amazon::10600890",
+    "Eight Sleep::b2b63e84-eff9-43b3-b5f9-1c20b2b8a4cf",
+    "KPMG::1380105157",
+    "Amazon::10627146",
+    "Amazon::10626681",
+    "Amazon::10627490"
   ],
-  "fetch_errors": {},
-  "technical_retry": {},
-  "fingerprints": {
-    "Amazon::10592095": "a6688bb772ccd401",
-    "Amazon::10605843": "943f8c20288933e2",
-    "Amazon::10626983": "a9cfab4a2b095245",
-    "Amazon::10615573": "c0a2e04ccc1f62ca",
-    "Amazon::10629423": "4e7e3ecf41955d60",
-    "Amazon::10630403": "7f6c766825eb13d1",
-    "Amazon::10626684": "4a41fea07cde9521",
-    "Amazon::10626695": "431d2b8db60a7da9",
-    "Amazon::10630398": "116705d2077e3a56",
-    "Amazon::10630396": "3fdd9fa05db40ea7"
+  "fetch_errors": {
+    "Eight Sleep::b2b63e84-eff9-43b3-b5f9-1c20b2b8a4cf": "no Ashby tenant",
+    "Amazon::10627490": "official page does not expose a matching job description"
   },
-  "select_run_id": 49688694917,
+  "technical_retry": {
+    "Eight Sleep::b2b63e84-eff9-43b3-b5f9-1c20b2b8a4cf": {
+      "evidence": {
+        "fingerprint": "1e482ad4bea057aa",
+        "source_url": "https://jobs.ashbyhq.com/eightsleep/b2b63e84-eff9-43b3-b5f9-1c20b2b8a4cf"
+      },
+      "attempts": 1,
+      "last_failure_at": "2026-12-16T01:09:30Z",
+      "retry_from": "2026-12-17",
+      "status": "RETRY_PENDING"
+    },
+    "Amazon::10627490": {
+      "evidence": {
+        "fingerprint": "8311d50750bafd95",
+        "source_url": "https://www.amazon.jobs/en/jobs/10627490/brand-manager-live-events-sports-marketing-prime-video-international"
+      },
+      "attempts": 3,
+      "last_failure_at": "2026-12-16T01:09:30Z",
+      "retry_from": "2026-12-17",
+      "status": "RETRY_PENDING"
+    }
+  },
+  "fingerprints": {
+    "Amazon::10558910": "e7b5fec20c6a4a3e",
+    "Amazon::10597526": "022f35ed00cbdb6b",
+    "Amazon::10616332": "da548e344d535e88",
+    "Amazon::10568660": "17d2dba487a02bcf",
+    "Amazon::10600890": "be71582f783552a9",
+    "Eight Sleep::b2b63e84-eff9-43b3-b5f9-1c20b2b8a4cf": "1e482ad4bea057aa",
+    "KPMG::1380105157": "351b1e08fa40558c",
+    "Amazon::10627146": "845f79fc802c503f",
+    "Amazon::10626681": "15db35ef02eadd6a",
+    "Amazon::10627490": "8311d50750bafd95"
+  },
+  "select_run_id": 49690015663,
   "select_run_attempt": 1,
   "snapshot": {
     "current_jobs_jw2.json": "29bdf880d4a6e728f077f120c95eee981783d9deab489a6a9f56ff3b20d9618c",
-    "job_memory_jw2.json": "63a3df389be59822edf44aea31e45db57c7660756dc46ebc4cbb6e7027264bea",
+    "job_memory_jw2.json": "2306608f2ba12b4d38f8f07333918a95e2146ef22d828c35ab51aba559c1433e",
     "job_watch_rules.json": "7140dde19066e0c2186937f41c75b42ee600e5081248840f140dc138e217b97a",
     "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16",
     "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38"
   },
   "source_snapshot": {
     "current_jobs_jw2.json": "29bdf880d4a6e728f077f120c95eee981783d9deab489a6a9f56ff3b20d9618c",
-    "job_memory_jw2.json": "63a3df389be59822edf44aea31e45db57c7660756dc46ebc4cbb6e7027264bea",
+    "job_memory_jw2.json": "7befdf90071048d88f7098fd3a908cb4bc889e04ce2ca8f1967ab06cbb481a19",
     "job_watch_rules.json": "7140dde19066e0c2186937f41c75b42ee600e5081248840f140dc138e217b97a",
     "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16",
     "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38"
   },
-  "artifact_name": "job-watch-packet-49688694917-1",
-  "packet_sha256": "fd11ae45810e900096cd16a8f9bc8980e55d4887d2217a6af00d9f50999f98fa",
-  "artifact_id": 16950480668,
+  "artifact_name": "job-watch-packet-49690015663-1",
+  "packet_sha256": "7dce0cd966d6644b5a4ae93ff1c7f9be6d1617929fb0788c9720a3e674be825a",
+  "artifact_id": 16950196063,
   "automatic": {
-    "workflow": ".github/workflows/collect_jobs.yml",
-    "head_sha": "84da80b283ecc22109055bfaf119430256634791"
+    "workflow": ".github/workflows/chatgpt_job_watch_bridge.yml",
+    "head_sha": "01b58b8a458576739b81261c6ca82b3ddad8f75d"
   }
 }
