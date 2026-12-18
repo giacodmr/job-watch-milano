@@ -1,0 +1,106 @@
+{
+  "version": "2.0",
+  "request_id": "auto-50198019001-1",
+  "request_sha256": "924c398e5757d12d66ca3584916aaafac5a7bbf69234078ec7cb41b2e5a2cff9",
+  "created_at": "2026-12-18T01:15:17Z",
+  "action": "select",
+  "batch": "jw3",
+  "status": "PARTIAL",
+  "record_count": 10,
+  "ready_count": 6,
+  "job_keys": [
+    "Webuild::1467265733",
+    "Webuild::1467229833",
+    "Webuild::1449489433",
+    "Webuild::1458549233",
+    "MET Group::744000167094709",
+    "Webuild::1417842133",
+    "Webuild::1461684533",
+    "Octopus Energy Italy::e899a37c-d8d2-49be-9fbb-662c0327a91b",
+    "MET Group::744000166244529",
+    "MET Group::744000166152477"
+  ],
+  "fetch_errors": {
+    "MET Group::744000167094709": "HTTP 400",
+    "Webuild::1417842133": "official page does not expose a matching job description",
+    "MET Group::744000166244529": "HTTP 400",
+    "MET Group::744000166152477": "HTTP 400"
+  },
+  "technical_retry": {
+    "MET Group::744000167094709": {
+      "evidence": {
+        "fingerprint": "ed540201b5e4142b",
+        "source_url": "https://api.smartrecruiters.com/v1/companies/metgroup/postings/744000167094709"
+      },
+      "attempts": 3,
+      "last_failure_at": "2026-12-18T01:15:17Z",
+      "retry_from": "2026-12-19",
+      "status": "RETRY_PENDING"
+    },
+    "Webuild::1417842133": {
+      "evidence": {
+        "fingerprint": "09177e056fa1150c",
+        "source_url": "https://jobs.webuildgroup.com/job/Milano-Manager-Internal-Audit%C2%A0-%C2%A0Corporate%2C-Western-Countries-and-Innovation/1417842133/"
+      },
+      "attempts": 4,
+      "last_failure_at": "2026-12-18T01:15:17Z",
+      "retry_from": null,
+      "status": "JD_UNAVAILABLE"
+    },
+    "MET Group::744000166244529": {
+      "evidence": {
+        "fingerprint": "62b4d65846718509",
+        "source_url": "https://api.smartrecruiters.com/v1/companies/metgroup/postings/744000166244529"
+      },
+      "attempts": 2,
+      "last_failure_at": "2026-12-18T01:15:17Z",
+      "retry_from": "2026-12-19",
+      "status": "RETRY_PENDING"
+    },
+    "MET Group::744000166152477": {
+      "evidence": {
+        "fingerprint": "450790193df3f074",
+        "source_url": "https://api.smartrecruiters.com/v1/companies/metgroup/postings/744000166152477"
+      },
+      "attempts": 2,
+      "last_failure_at": "2026-12-18T01:15:17Z",
+      "retry_from": "2026-12-19",
+      "status": "RETRY_PENDING"
+    }
+  },
+  "fingerprints": {
+    "Webuild::1467265733": "c10bebbd25e95744",
+    "Webuild::1467229833": "b804d06db1a14ac0",
+    "Webuild::1449489433": "e86b6b75439b9f3c",
+    "Webuild::1458549233": "963040cb1bacf819",
+    "MET Group::744000167094709": "ed540201b5e4142b",
+    "Webuild::1417842133": "09177e056fa1150c",
+    "Webuild::1461684533": "2320105f4280d634",
+    "Octopus Energy Italy::e899a37c-d8d2-49be-9fbb-662c0327a91b": "96079d3217383ce0",
+    "MET Group::744000166244529": "62b4d65846718509",
+    "MET Group::744000166152477": "450790193df3f074"
+  },
+  "select_run_id": 50198019001,
+  "select_run_attempt": 1,
+  "snapshot": {
+    "current_jobs_jw3.json": "187f486ecf29b8077c77082109c7862271f69794c6094d1f21d92c94a505698f",
+    "job_memory_jw3.json": "a6aa6b3b8d5fdf437c024e752d4b334f521b4ea4a9945950e2615e99e88309c4",
+    "job_watch_rules.json": "7140dde19066e0c2186937f41c75b42ee600e5081248840f140dc138e217b97a",
+    "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16",
+    "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38"
+  },
+  "source_snapshot": {
+    "current_jobs_jw3.json": "187f486ecf29b8077c77082109c7862271f69794c6094d1f21d92c94a505698f",
+    "job_memory_jw3.json": "e6261f4bc7d7af99821d746e843dd8c3d094a0c248c9a0a93ae47e2cb595da93",
+    "job_watch_rules.json": "7140dde19066e0c2186937f41c75b42ee600e5081248840f140dc138e217b97a",
+    "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16",
+    "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38"
+  },
+  "artifact_name": "job-watch-packet-50198019001-1",
+  "packet_sha256": "2b25e9f9a099ada328448914f66dd7cf85713c8ed8f28a1304a4e7d2cf7f0388",
+  "artifact_id": 17184080426,
+  "automatic": {
+    "workflow": ".github/workflows/collect_jobs.yml",
+    "head_sha": "aca3442f85f0a63ee202407b8454dfc2ae2a9fd5"
+  }
+}
