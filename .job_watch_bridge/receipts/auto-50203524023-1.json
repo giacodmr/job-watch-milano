@@ -1,0 +1,73 @@
+{
+  "version": "2.0",
+  "request_id": "auto-50203524023-1",
+  "request_sha256": "8d7e071e82210ffa9e2a897d87c6ab8c88d99bc594ac3bb30e9a5c45f1aff917",
+  "created_at": "2026-12-18T01:44:26Z",
+  "action": "select",
+  "batch": "jw2",
+  "status": "PARTIAL",
+  "record_count": 10,
+  "ready_count": 9,
+  "job_keys": [
+    "Amazon::10631929",
+    "Amazon::10632477",
+    "Amazon::10594774",
+    "Amazon::10570181",
+    "Amazon::10605476",
+    "Amazon::10613882",
+    "KPMG::1380463157",
+    "Amazon::10631777",
+    "Amazon::10631710",
+    "Eight Sleep::b2b63e84-eff9-43b3-b5f9-1c20b2b8a4cf"
+  ],
+  "fetch_errors": {
+    "Eight Sleep::b2b63e84-eff9-43b3-b5f9-1c20b2b8a4cf": "no Ashby tenant"
+  },
+  "technical_retry": {
+    "Eight Sleep::b2b63e84-eff9-43b3-b5f9-1c20b2b8a4cf": {
+      "evidence": {
+        "fingerprint": "1e482ad4bea057aa",
+        "source_url": "https://jobs.ashbyhq.com/eightsleep/b2b63e84-eff9-43b3-b5f9-1c20b2b8a4cf"
+      },
+      "attempts": 3,
+      "last_failure_at": "2026-12-18T01:44:26Z",
+      "retry_from": "2026-12-19",
+      "status": "RETRY_PENDING"
+    }
+  },
+  "fingerprints": {
+    "Amazon::10631929": "7189d44ce43b8edd",
+    "Amazon::10632477": "4f71d07ee0367951",
+    "Amazon::10594774": "1be2d60d5667ba3a",
+    "Amazon::10570181": "dc9ce673796c3ead",
+    "Amazon::10605476": "ab00688756bb3f35",
+    "Amazon::10613882": "ba92cbba6ddf3431",
+    "KPMG::1380463157": "a0d4a9ee536a19c3",
+    "Amazon::10631777": "1a97a3b035e56600",
+    "Amazon::10631710": "8b6f4d8e8429bbed",
+    "Eight Sleep::b2b63e84-eff9-43b3-b5f9-1c20b2b8a4cf": "1e482ad4bea057aa"
+  },
+  "select_run_id": 50203524023,
+  "select_run_attempt": 1,
+  "snapshot": {
+    "current_jobs_jw2.json": "dfc2621c117984c0f8866d6b2452ce8c0283aa21acd27454ef53d01358480114",
+    "job_memory_jw2.json": "f2fa22ebb9d2a7a1ea64cf8b4926ca1fab0a4743b9810b4c899849e620f05dc3",
+    "job_watch_rules.json": "7140dde19066e0c2186937f41c75b42ee600e5081248840f140dc138e217b97a",
+    "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16",
+    "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38"
+  },
+  "source_snapshot": {
+    "current_jobs_jw2.json": "dfc2621c117984c0f8866d6b2452ce8c0283aa21acd27454ef53d01358480114",
+    "job_memory_jw2.json": "3d627b6de862049974d054845a9cad84cacd410f7f3a4a7b13991eaafdb00877",
+    "job_watch_rules.json": "7140dde19066e0c2186937f41c75b42ee600e5081248840f140dc138e217b97a",
+    "companies_job_watch_v2.json": "72ffc6ead76d448960e1d86bb1d3077fd54fc57df399a5122c13ce5471b56e16",
+    "job_watch_batches.json": "bb714c7d650391932463ea32df0a9d0522035b6d3520a541f518ebef22820d38"
+  },
+  "artifact_name": "job-watch-packet-50203524023-1",
+  "packet_sha256": "46d0e1c2505b0a2a8f1a634d54247be3a874decaeb9423bd5ca438e3e183e769",
+  "artifact_id": 17185925871,
+  "automatic": {
+    "workflow": ".github/workflows/chatgpt_job_watch_bridge.yml",
+    "head_sha": "a974714ffbb808adfd6aff8a62a1ed235d0e5c23"
+  }
+}
