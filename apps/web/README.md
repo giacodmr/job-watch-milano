@@ -2,6 +2,10 @@
 
 Vacancy Explorer di sola lettura su D1 reale locale. GitHub/Python conservano regole, fingerprint, alias, decisioni e autorità operativa. Exporter e importer leggono un commit esplicito senza eseguire collector o comandi. Nessuna risorsa cloud, API LLM o dipendenza applicativa aggiuntiva.
 
+## Dashboard V2 in parallelo
+
+Per la nuova interfaccia su dati di esempio leggi [Dashboard V2](docs/DASHBOARD_V2.md). Da questa cartella, con Node 24 e dipendenze installate, esegui `npm run dashboard:dev` e apri [la demo locale](http://127.0.0.1:5192/). I comandi per la demo sono indipendenti dall’avvio del Worker e dalla sincronizzazione descritta sotto.
+
 ## Avvio riproducibile
 
 Requisiti: Node.js 24 LTS, npm, Git e Python 3.12+ (exporter: sola libreria standard). Da root:

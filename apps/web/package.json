@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "dashboard:dev": "vite --config vite.dashboard.config.ts",
+    "dashboard:test": "vitest run tests/dashboard-v2-",
     "dashboard:build": "npm run typecheck && vite build --config vite.dashboard.config.ts",
     "dev:api": "wrangler dev --local --ip 127.0.0.1 --port 8787",
     "db:migrate:local": "wrangler d1 migrations apply job-watch-local --local",
