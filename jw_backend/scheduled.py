@@ -3,6 +3,7 @@ import json
 import re
 import sys
 import time
+from dataclasses import replace
 
 from . import archive, backend as b, budget, collection, daily, pages, pilot, queries as q
 from . import operations, runner, semantic, service
@@ -204,6 +205,59 @@ def timed_trial(host, config, routes):
     return result
 
 
+# Separate scale mode. Keep the previous trial and its bounds intact.
+SCALE = ('Qonto','Adyen','Wise','Scalapay','N26','Roland Berger',
+         'Mastercard','Visa','Nike','Amazon')
+SCALE_TICK = budget.Units(reads=150000,writes=2500,gets=12,puts=20,deletes=20,
+                          storage=2700000,growth=3000000,api=130,inventory=36,detail=20)
+
+
+def scale(host, day, client, observed):
+    # Finish smaller boards before the largest multi-market feed. Tier here only
+    # affects the order of collection, never the fit criteria or location policy.
+    routes = {k:replace(v,tier=f'{i:02d}') for i,(k,v) in enumerate(
+        operations.routes_for(SCALE).items())}
+    packets = 0
+    def read(packet,attempt):
+        nonlocal packets
+        packets += 1
+        items = excerpts(packet)
+        data = exchange('read',dict(batch=packet['batch'],items=items,
+                        error='INVALID_REPLY' if attempt else None))
+        return envelope(packet['batch'],data,items)
+
+    def room():
+        return client.calls<540 and packets<12 and time.time()<observed+1200
+
+    result = operations.supervise(host,routes,day=day,read=read,steps=96,window=room)
+    if (result.get('sealed') and result['day']<day and room()
+            and result['state'] in ('complete','partial') and not result.get('more_cleanup')):
+        result = operations.supervise(host,routes,day=day,read=read,steps=96,window=room)
+    result['reader_calls'] = packets
+    result.pop('preview',None)  # Only the closing report projects the two selections.
+    return result
+
+
+class ScaleConnector(Connector):
+    calls = 0
+
+    def measured(self,request):
+        self.calls += 1
+        return super().measured(request)
+
+    def get(self,key):
+        self.calls += 1
+        return super().get(key)
+
+    def put(self,key,value):
+        self.calls += 1
+        return super().put(key,value)
+
+    def delete(self,key):
+        self.calls += 1
+        return super().delete(key)
+
+
 def main():
     config = exchange('init',None)
     if config['trial']!='temporary-free' or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',config['day']):
@@ -216,6 +270,16 @@ def main():
             raise service.Paused('expired preflight')
         return budget.Snapshot('workers_free',stamp,budget.Units(**config['outside']),
                                config['db_bytes'],config['total_bytes'],config['kv_bytes'])
+    if config.get('operation')=='scale':
+        if config['day'] not in ('2026-12-19','2026-12-20'):
+            raise service.Paused('outside test days')
+        client = ScaleConnector()
+        limits = dict.fromkeys(('next','answer','preview','maintain'), LIMIT)
+        limits['tick'] = SCALE_TICK
+        result = scale(runner.Runner(client,client,measure,limits),config['day'],
+                       client,config['observed'])
+        exchange('done',result)
+        return
     client = Connector()
     host = runner.Runner(client,client,measure,
                          dict.fromkeys(('tick','next','answer','preview','maintain'),LIMIT))

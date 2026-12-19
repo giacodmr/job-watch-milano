@@ -143,7 +143,7 @@ def _evaluate(host, day, read):
     return 'invalid_reply'
 
 
-def supervise(host, routes, *, day=None, read=None, steps=32, trial=False):
+def supervise(host, routes, *, day=None, read=None, steps=32, trial=False, window=None):
     """Resume the oldest open day. read is a trusted transport to the isolated reader."""
     if type(steps) is not int or not 1<=steps<=500 or not routes:
         raise ValueError('invalid invocation')
@@ -168,6 +168,9 @@ def supervise(host, routes, *, day=None, read=None, steps=32, trial=False):
         state['day'] = day
         no_batch = False
         for index in range(steps):
+            if index and window and not window():
+                state.update(state='processing',reason='window_limit')
+                break
             turn = host.turn('tick',day=day)
             renewed = turn(b.command(ACQUIRE,owner))
             if not renewed:
@@ -188,8 +191,19 @@ def supervise(host, routes, *, day=None, read=None, steps=32, trial=False):
                     turn(b.command(EXHAUST,day,MAX_ATTEMPTS-1))
                     retry = pilot.retry_one(turn,turn.documents(routes),day)
                     turn(b.command(EXHAUST,day,MAX_ATTEMPTS-1))
-                if health[0]['blockers'] and (not health[0]['missing'] or retry=='idle'):
-                    pages.collect(turn,day,routes)
+                drain = window and read and health[0]['work']>=20 and not no_batch
+                if health[0]['blockers'] and not drain and (not health[0]['missing'] or retry=='idle'):
+                    collected = pages.collect(turn,day,routes)
+                    # In scale mode continue well-bounded, sparse Workday pages in one
+                    # reservation. Every page still commits its cursor before the next.
+                    if window:
+                        for _ in range(5):
+                            if (not collected or collected['code']!='CONTINUE'
+                                    or routes[collected['source']].adapter!='collect_workday'
+                                    or turn.used.api>32 or turn.used.puts or turn.used.detail
+                                    or not window()):
+                                break
+                            collected = pages.collect(turn,day,routes)
                 if not health[0]['work']:
                     turn(b.command(q.SEAL,day))
             state = report(turn,day)
@@ -198,7 +212,7 @@ def supervise(host, routes, *, day=None, read=None, steps=32, trial=False):
                 removed = host.maintain(day=day)['removed']
                 last = removed
                 for _ in range(min(steps-index-1,4)):
-                    if last<20:
+                    if last<20 or (window and not window()):
                         break
                     last = host.maintain(day=day)['removed']
                     removed += last
@@ -209,9 +223,14 @@ def supervise(host, routes, *, day=None, read=None, steps=32, trial=False):
                 state['removed'] = removed
                 state['more_cleanup'] = last==20
                 break
+            if window and read and state['state']=='processing' and state['queued']>=20 and not no_batch:
+                state['state'] = 'evaluate'
             if state['state'] in ('evaluate','expired_batch') and read:
                 if no_batch:
                     state.update(state='backoff',reason='lease',next_attempt=state['lease_end'])
+                    break
+                if window and not window():
+                    state['reason'] = 'window_limit'
                     break
                 result = _evaluate(host,day,read)
                 if result=='invalid_reply':

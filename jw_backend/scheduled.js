@@ -5,7 +5,10 @@
   if (!/^[0-9a-f]{40}$/.test(sha) || !/^[0-9a-f-]{36}$/.test(db) ||
       !/^[0-9a-f]{32}$/.test(kv) || !/^jw-66-cycle-[a-z0-9]{8}$/.test(label) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw Error('invalid trial');
-  const slot = 'trial-'+db;
+  const scale=config.operation==='scale';
+  if(scale && (!/^[a-f0-9]{32}$/.test(config.slot)||!Number.isSafeInteger(config.observed)))
+    throw Error('missing window');
+  const slot = 'trial-'+db+(scale?'-'+config.slot:'');
   let state = load(slot);
   if (state && (state.sha!==sha || state.kv!==kv || state.label!==label || state.day!==day))
     throw Error('trial identity changed');
@@ -47,9 +50,16 @@
     if (r.isError) throw Error('connector stopped');
     try { return JSON.parse(r.content[0].text); } catch { throw Error('unconfirmed connector result'); }
   }
-  const limits = {query:420,put:20,get:120,delete:20};
+  const limits = scale ? {query:720,put:220,get:220,delete:120} : {query:420,put:20,get:120,delete:20};
   async function remote(op,arg) {
-    if (!Object.hasOwn(limits,op) || ++state.used[op]>limits[op] || ++state.used.api>490)
+    if(scale) {
+      const now=Date.now();
+      state.recent=state.recent.filter(t=>now-t<300000);
+      if(state.recent.length>=500 || now>=(config.observed+1500)*1000)
+        throw Error('rate or window cap');
+      state.recent.push(now);
+    }
+    if (!Object.hasOwn(limits,op) || ++state.used[op]>limits[op] || ++state.used.api>(scale?720:490))
       throw Error('trial cap');
     store(slot,state);
     if (op==='query') {
@@ -67,7 +77,7 @@
     const key=op==='put'?arg[0]:arg;
     if (!/^jd1_[a-f0-9]{32}_[a-f0-9]{64}_[a-f0-9]{16}$/.test(key)) throw Error('invalid handle');
     const req={method:op.toUpperCase(),path:'storage/kv/namespaces/'+kv+'/values/'+key};
-    if(op==='put') Object.assign(req,{body:arg[1],query:{expiration_ttl:7200},headers:{'Content-Type':'text/plain'}});
+    if(op==='put') Object.assign(req,{body:arg[1],query:scale?{expiration:1797850800}:{expiration_ttl:7200},headers:{'Content-Type':'text/plain'}});
     const result=await cf('let x='+JSON.stringify(req)+';x.path=p+x.path;let r=await cloudflare.request(x);'+
       "return [x.method==='GET'?(typeof r==='string'?r:new TextDecoder().decode(r)):r.success]");
     if(!Array.isArray(result)) throw Error('KV failed');
@@ -96,7 +106,7 @@
     const r=await tools.exec_command({cmd:'cd '+dir+' && stty raw -echo && exec /usr/bin/python3 -B -u -m jw_backend.scheduled',
       tty:true,yield_time_ms:1000});
     if(!r.session_id || !r.output.includes('["init",null]')) throw Error('operator unavailable');
-    state={sha,kv,label,day,sid:r.session_id,used:{query:0,put:0,get:0,delete:0,api:0,reads:0,writes:0}};
+    state={sha,kv,label,day,recent:[],sid:r.session_id,used:{query:0,put:0,get:0,delete:0,api:0,reads:0,writes:0}};
     store(slot,state);
     frame=await send(config);
   } else {

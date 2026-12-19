@@ -2,6 +2,14 @@
 
 Aggiornato il 19 dicembre 2026. Punto di ripresa [PR #66](https://github.com/giacodmr/job-watch-milano/pull/66), ramo `codex/jw-d1-backend-20261219`. Base esaminata `f275d41d0f474753e16e09247d303845bed58c20`. Primo commit del backend `92f056db061ff0e00f19eeb3460fc090ce4d06b1`. L'integrazione ATS è in `caa46a60740a44c2e9a54d8ad8d9cc8d2c68d4bc`, HEAD analizzato per l'archivio, con Validate Job Watch superato. Rileggere HEAD e CI della PR prima di modificare il codice. Consultare `AGENTS.md` e `jw_backend/README.md`. Le PR #58 e #59 sono distinte. Non integrarle implicitamente.
 
+## Fase 3A · Preparazione del confronto 19–20 dicembre 2026
+
+Base `448227c26858be5e5de9a09fbceb5b9845a3bac3`, PR #66 in draft, CI verde. Il codice della prova aggiunge 0010, trasporto temporaneo su due giornate, monitoraggio e verifica di pulizia. Autorizzata una sola prova su Amazon, Mastercard, Visa, Nike, Qonto, Adyen, Wise, Scalapay, N26 e Roland Berger. Fino a otto finestre per giornata, più controllo finale e pulizia di riserva. Nessuna produzione o estensione automatica. Dettagli nel README.
+
+Verifica offline con 134 test Python superati. Il caso incrementale con dieci mappature simulate riprende la raccolta interrotta e conferma 30 identità il primo giorno, le stesse 30 invariate il secondo, zero nuovi giudizi o PUT. Anche il test JS verifica l'arresto per risorsa errata, metriche mancanti, presa attiva e la rimozione idempotente su dati simulati.
+
+Questo è lo stato antecedente al collaudo remoto. Per il verdetto consultare la task di confronto ed esaminare le due date, le fonti effettivamente complete, i tempi, le quote e la conferma di rimozione. Distinguere il codice di avvio da una raccolta effettivamente chiusa. Nessun via libera a 30 aziende o alla produzione prima dei risultati.
+
 ## Fase 2 conclusa · 19 dicembre 2026
 
 **Collaudo autonomo superato** su [`58ea34d1a471a296a33fe60241effe4d1d8cc1d4`](https://github.com/giacodmr/job-watch-milano/commit/58ea34d1a471a296a33fe60241effe4d1d8cc1d4), [CI verde](https://github.com/giacodmr/job-watch-milano/actions/runs/50499881934). Una sola Scheduled Task, una sola esecuzione, nessuna modifica al codice o alla coda, nessun intervento del supervisore durante il ciclo. La successiva registrazione di questo esito riguarda solo la documentazione.

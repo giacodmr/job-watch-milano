@@ -223,6 +223,7 @@ def collect(turn, day, routes, *, send=None):
     smart = route.adapter=='collect_smartrecruiters'
     greenhouse = sample and route.adapter=='collect_greenhouse'
     qonto = route.adapter=='collect_ashby' and lease['source']=='Qonto'
+    inventory_rows = None
     feed = None
     if route.adapter not in PAGED and not (prima or smart or greenhouse or qonto):
         if sample:
@@ -235,6 +236,7 @@ def collect(turn, day, routes, *, send=None):
             return c.accept(turn,lease,route,pair,docs)
         # Single-feed adapters can still have more JD than one turn can reserve.
         feed = pair[0]['jobs']
+        inventory_rows = pair[0].get('inventory_count')
     saved = turn(b.command(READ,day,lease['source']))
     state,count = (json.loads(saved[0]['cursor']),saved[0]['observed']) if saved else ({},0)
     if send is None:
@@ -310,6 +312,12 @@ def collect(turn, day, routes, *, send=None):
             following.pop('index',None)
             following.pop('stamp',None)
         found = {k:found[k] for k in keys[start:start+20]}
+    if inventory_rows is None:
+        inventory_rows = len(jobs)
+    if type(inventory_rows) is not int or inventory_rows<len(jobs):
+        return failure('INVALID_COUNT')
+    if state.get('index',0)>0:
+        inventory_rows = 0  # Re-reading a large feed is not additional coverage.
     bad,deadline = c.ingest(turn,lease,found,docs)
     if deadline:
         return failure('HTTP_429',deadline)
@@ -319,9 +327,14 @@ def collect(turn, day, routes, *, send=None):
     if sample and (count>=4 or following is None):
         return c.finish(turn,lease,'partial','SAMPLE',count)
     if following is None:
-        return c.finish(turn,lease,'ok','VERIFIED',count)
-    turn(b.command(ADVANCE,lease['token'],b.encode(following),count))
-    return dict(source=lease['source'],outcome='waiting',code='CONTINUE',observed=count)
+        result = c.finish(turn,lease,'ok','VERIFIED',count)
+    else:
+        turn(b.command(ADVANCE,lease['token'],b.encode(following),count))
+        result = dict(source=lease['source'],outcome='waiting',code='CONTINUE',observed=count)
+    if not sample:
+        turn(b.command('''UPDATE jw_scale_source SET rows_seen=rows_seen+cast(? AS INTEGER),
+            pages=pages+1 WHERE day=? AND source=?''',inventory_rows,day,lease['source']))
+    return result
 
 def recover_amazon(turn, day, routes):
     """One bounded Milan inventory read for unresolved identities. No new observations."""
