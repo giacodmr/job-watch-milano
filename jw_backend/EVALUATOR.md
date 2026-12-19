@@ -29,3 +29,9 @@ Il backend decide l'esito. Soglia 70 a Milano e Roma, 80 a Londra e Lussemburgo.
 ## Esercizio isolato
 
 Dalla radice esegui `python -B -u -m jw_backend.challenge` in un processo interattivo con Python 3.11+ e SQLite 3.38+. L'esercizio usa solo frammenti inventati, SQLite in memoria e libreria standard. Invia la riga JSON a stdin, terminata da newline. Per `INVALID_REPLY` correggi il formato o le prove sullo stesso pacchetto entro tre tentativi totali. Se appare un secondo pacchetto, rivaluta in autonomia senza copiare la prima risposta. Il programma ripete ogni invio e confronta le ricevute, tenta la chiusura e legge l'anteprima. Riporta eventuali blocchi. Una chiusura riuscita verifica il flusso tecnico. La qualità delle scelte richiede una verifica separata.
+
+## Lettura privata del pilot
+
+Sul canale del lettore invia `NEXT` seguito da newline. Per ogni risposta usa lo stesso contratto jw.fit.1 su una nuova connessione privata. Il supervisore gestisce il trasporto. Nessun comando di raccolta, SQL, URL, credenziale, richiesta di consegna o modifica delle candidature è ammesso. Se manca il pacchetto segnala al supervisore di rileggere lo stato. Non dichiarare conclusa la Daily sulla base di null.
+
+Dopo una risposta incerta conserva la stessa riga in memoria per ottenere la ricevuta. Se il lotto è scaduto riparti da NEXT. Su PAUSED sospendi il lavoro. Per la seconda lettura tratta il nuovo lotto indipendentemente dal precedente. Non riportare testi integrali nella conversazione, nei log o nella Daily. Nella verifica di qualità distinguere i requisiti obbligatori da quelli desiderabili. Una fascia generica Amazon di 4–6 anni non dimostra da sola un minimo superiore a cinque.

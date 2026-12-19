@@ -6,7 +6,7 @@ from . import backend as b, service
 
 # Freeze selection, count and application checks in one statement, even for zero jobs.
 PREVIEW = """WITH first_ready AS (
- SELECT day,partial,selected FROM jw_day WHERE delivery='ready' ORDER BY day LIMIT 1
+ SELECT day,partial,selected FROM jw_day WHERE delivery='ready' AND (?1='' OR day=?1) ORDER BY day LIMIT 1
 )
 SELECT d.day,d.partial,d.selected,j.info,j.assessment,
  EXISTS(SELECT 1 FROM jw_decision a WHERE a.id=j.id AND a.action!='saved') AS handled,
@@ -15,8 +15,8 @@ FROM first_ready d LEFT JOIN jw_item j ON j.edition=d.day AND j.state='keep'
 ORDER BY j.assessment->>'$.score' DESC,j.id"""
 
 
-def preview(run):
-    rows = run(b.command(PREVIEW))
+def preview(run, *, day=None):
+    rows = run(b.command(PREVIEW,'' if day is None else b.checked(day,10)))
     if not rows:
         return None
     edition = rows[0]

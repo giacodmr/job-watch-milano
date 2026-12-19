@@ -2,6 +2,29 @@
 
 Aggiornato il 19 dicembre 2026. Punto di ripresa [PR #66](https://github.com/giacodmr/job-watch-milano/pull/66), ramo `codex/jw-d1-backend-20261219`. Base esaminata `f275d41d0f474753e16e09247d303845bed58c20`. Primo commit del backend `92f056db061ff0e00f19eeb3460fc090ce4d06b1`. L'integrazione ATS è in `caa46a60740a44c2e9a54d8ad8d9cc8d2c68d4bc`, HEAD analizzato per l'archivio, con Validate Job Watch superato. Rileggere HEAD e CI della PR prima di modificare il codice. Consultare `AGENTS.md` e `jw_backend/README.md`. Le PR #58 e #59 sono distinte. Non integrarle implicitamente.
 
+## Integrazione del 19 dicembre 2026
+
+Base di questa modifica `9d42bfd024caad5df67ad66dff2ea2d5a2cf3bb5`, PR #66 aperta in draft, Validate Job Watch superata. Per il nuovo percorso leggere la sezione iniziale del [README](README.md). Le verifiche più vecchie rimangono sotto come cronologia. Per lo SHA pubblicato e lo stato della CI interrogare la PR.
+
+### Collaudo semantico notturno concluso
+
+[Collaudo semantico Job Watch](https://chatgpt.com/c/38d7d0b4-d25c-8330-85ed-ee3f670a1717), esito verificato e comunicato dal proprietario. Pianificazione indicativa alle 05:30 italiane, avvio alle 05:52, fine alle 05:54. Circa 22 minuti di ritardo, due minuti complessivi, 49 secondi di processo Python. Esecuzione autonoma cloud e recupero del codice GitHub senza API LLM esterna. Otto annunci inventati, nove valutazioni, una seconda lettura, tre selezioni, cinque scarti, zero JSON non validi, due repliche e due ricevute. Pending e missing a zero, sealed true. Non ripetere questo collaudo. Non prova accesso a D1 e KV, qualità delle JD reali, capacità giornaliera o puntualità.
+
+### Riscontri tecnici
+
+- Verificati il registro e le quattro mappe del commit. 207 aziende, 89 ammesse. Mastercard, Visa e Nike usano Workday, Amazon il proprio inventario e Prima la lista ufficiale. Nessuna deduzione di disponibilità live.
+- Connettore Cloudflare in sola lettura. Tre DB e un namespace visibili al controllo. La query GraphQL di usage.py ha restituito le misure aggregate D1 e KV. L'endpoint delle sottoscrizioni ha restituito 403, il browser richiedeva l'accesso e la risposta del connettore non conteneva il residuo REST. La conferma Free del test precedente resta storica. Non sostituire i valori mancanti con zero. Nessun provisioning o deploy effettuato.
+- Aggiunta 0008 solo sul ramo, cursori Workday e Amazon con ripresa dopo interruzione, controllo dei duplicati, slot del campione e cancellazione dello stato transitorio. Prima limita anche le verifiche di località. Pilot predisposto per massimo quattro identificativi per fonte. È sempre parziale.
+- Runner Python temporaneo con misure prima della prenotazione, ripresa dell'edizione aperta, anteprima per data, pulizia e canale Linux autenticato per NEXT e conferma. La conferma passa dal protocollo 0007. L'operatore rimane distinto dal lettore. Non è stato collegato un processo remoto a una task effettiva. Non sono stati aggiunti workflow, task, segreti o endpoint pubblici.
+- In copia temporanea isolata con Python 3.13.5, `/usr/bin/python3 -B tools/offline_unittest.py discover -s jw_backend -t . -q` ha superato 106 test, contro gli 87 iniziali. Rete bloccata. 56 statement SQLite applicati due volte. Test di paginazione, 429, interruzione prima del checkpoint, manifest invariato, scadenza del lotto, replica, UID del peer, misurazione incompleta, anteprima dopo mezzanotte, confronto delle etichette e client HTTPS con risposte simulate. Nessuna esecuzione remota delle migrazioni da 0006 a 0008. Nessun annuncio reale acquisito in questa verifica.
+
+### Ordine di attivazione proposto
+
+1. Prima di ampliare il perimetro dimostrare il trasporto effettivo. Su un host cloud temporaneo idoneo verificare egress ATS, misure REST e piano. Verificare che un client autenticato di ChatGPT possa chiedere e confermare un solo lotto senza segreti, autorizzazioni SQL o approvazioni durante il turno. Un socket Linux da solo non basta. Se l'host non è disponibile a costo zero, fermare l'attivazione. Nessuna API pubblica generica.
+2. Con consenso specifico usare un database e un namespace temporanei isolati. Migrare, provare 10–20 posizioni delle cinque fonti prioritarie e riconciliare il campione come da README. Conservare solo i risultati aggregati della prova e cancellare le risorse temporanee. Una task richiede consenso separato.
+3. Per la prova in parallelo prevedere una sola edizione locale Europe/Rome. Avviare la raccolta con anticipo, far lavorare il lettore sui lotti disponibili e riprendere al primo termine utile per quota, backoff o scadenza. Nessun polling continuo. Monitorare orari previsti ed effettivi, ritardi per fonte, mancanti, esauriti, coda e ricevute. Con il vincolo SEAL attuale la Daily può chiudersi dalle 09:00, anche più tardi. Nessuna dichiarazione anticipata di completezza.
+4. Su più mattine confrontare con il flusso attuale chiavi, differenze di copertura, falsi scarti, tempi e quota. Verificare un recupero reale e una sola anteprima per giorno. Espandere per famiglia solo con margine misurato, prima fra le 89 ammissibili. Le altre 26 richiedono adattamenti e le 92 sonde non equivalgono a inventari. Nessun passaggio di produzione, invio automatico o merge implicito.
+
 ## Scelte da conservare
 
 - Backend prima della dashboard. Cloud, costo aggiuntivo zero, nessuna carta o API LLM a pagamento. Nessuna dipendenza ordinaria da un computer personale. Il flusso attuale resta operativo fino alla validazione del nuovo.
@@ -34,13 +57,5 @@ Aggiornato il 19 dicembre 2026. Punto di ripresa [PR #66](https://github.com/gia
 
 - Base verificata `80fdd4873ec7f9a67b2d7dca7bf180f033ac7fb1` con Validate Job Watch superato. Modifiche solo in jw_backend. La 0007 vincola il lotto alle revisioni attive e alla ricevuta. Il lettore riceve dati di lavoro e testo, senza autorizzazioni, URL di candidatura o giudizi precedenti. Vedere [README.md](README.md) e [EVALUATOR.md](EVALUATOR.md).
 - `python tools/offline_unittest.py discover -s jw_backend -t . -q` ha superato 87 test. Miniflare locale con D1 e KV effimeri, 50 statement applicati due volte, raccolta simulata di 24 annunci, due lotti da 20 e 4, due ricevute anche dopo replica, 24 elementi in anteprima. Chiamate API per presentazione, conferma e replica rispettivamente 42/45/2 e 10/13/2. Migrazioni 0006 e 0007 provate solo localmente.
-- `python -B -u -m jw_backend.challenge` con un lettore ChatGPT interattivo su otto esempi inventati. Una seconda lettura, tre selezioni, cinque scarti, due ricevute, nessun mancante o pendente, chiusura verificata. È una prova del protocollo, senza valore statistico. Il consenso dell'utente per una singola prova notturna sintetica separata non si estende ad altre pianificazioni. Controllarne l'esito in ChatGPT prima di ripetere il collaudo.
+- `python -B -u -m jw_backend.challenge` con un lettore ChatGPT interattivo su otto esempi inventati. Una seconda lettura, tre selezioni, cinque scarti, due ricevute, nessun mancante o pendente, chiusura verificata. È una prova del protocollo, senza valore statistico. Il consenso dell'utente per una singola prova notturna sintetica separata non si estende ad altre pianificazioni. Esito notturno acquisito nella sezione iniziale.
 - Sulle quattro mappe le nuove rotte di dettaglio portano da 56 a 89 le aziende teoricamente ammissibili. Si aggiungono 31 SuccessFactors, Amazon e Prima. Restano 26 aziende con altri adattatori e 92 sonde. Nessuna richiesta a siti reali e nessuna garanzia che pubblichino dati strutturati compatibili.
-
-## Ripartenza in una nuova chat
-
-Rileggere AGENTS.md, questo documento e README dal ramo della PR #66. Verificare HEAD, CI ed esito del collaudo notturno. Non ripetere l'archivio, i test remoti conclusi o la prenotazione delle quote. Nessuna autorizzazione per ulteriori task, risorse, consegne o accessi live deriva da questo documento.
-
-1. Individuare eventuali blocchi del collaudo e verificare la fattibilità del canale autenticato fra task e runner privato a costo zero, senza permessi SQL per il lettore. Verificare misure account aggiornate e avanzamento per pagina per le fonti grandi.
-2. Con mandato specifico, confrontare in parallelo al flusso attuale 10–20 posizioni delle fonti prioritarie, includendo Amazon, Prima e aziende Workday. Misurare recuperi, copertura, falsi scarti, citazioni, durata e consumi. Rispettare i criteri Amazon e distinguere esperienza obbligatoria e preferenziale.
-3. Verificare la consegna unica e il recupero degli invii incerti. Provare più mattine in parallelo con anteprima privata prima di proporre il passaggio. Nessun cambio automatico della produzione.

@@ -1,0 +1,214 @@
+"""One inventory request per page, with a durable boundary after all writes."""
+from hashlib import sha256
+import json
+import re
+from urllib.parse import urljoin, urlsplit
+
+import requests
+import collector
+from . import backend as b, collection as c
+
+READ = 'SELECT cursor,observed FROM jw_cursor WHERE day=? AND source=?'
+ADVANCE = 'INSERT INTO jw_advance(token,cursor,observed) VALUES(?,?,cast(? AS INTEGER))'
+PAGED = {'collect_workday','collect_amazon'}
+
+
+def _request(turn, url, **kwargs):
+    turn.spend(inventory=3)  # two retries configured in SourceSession
+    method = 'POST' if 'json' in kwargs else 'GET'
+    response = collector.get_session().request(method,url,allow_redirects=False,
+                                                timeout=collector.TIMEOUT,**kwargs)
+    response.raise_for_status()
+    if response.status_code != 200:
+        raise ValueError('unexpected inventory status')
+    return response.json()
+
+
+def _workday(mapping, offset, send):
+    host,tenant,site = collector.workday_config(mapping)
+    if (not re.fullmatch(r'[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.myworkdayjobs\.com',host)
+            or not re.fullmatch(r'[a-zA-Z0-9_-]+',site)):
+        raise ValueError('invalid route')
+    root = 'https://' + host
+    data = send(f'{root}/wday/cxs/{tenant}/{site}/jobs',
+                json=dict(appliedFacets={},limit=20,offset=offset,searchText=''),
+                headers={'Origin':root,'Referer':f'{root}/{site}','Accept':'application/json'})
+    jobs = []
+    for row in data['jobPostings']:
+        path = row['externalPath']
+        if not path.startswith('/job/') or '?' in path or '#' in path:
+            raise ValueError('invalid path')
+        url = f'{root}/{site}{path}'
+        fields = row.get('bulletFields') or []
+        employment = next((v for v in fields if isinstance(v,str) and re.search(
+            r'\b(full[ -]?time|part[ -]?time|intern(?:ship)?|temporary|contract)\b',v,re.I)),None)
+        jobs.append(collector.compact_job(mapping['company'],collector.workday_source_id(row,path),
+            title=row['title'],location=row['locationsText'],employment_type=employment,
+            published_at=row.get('postedOn'),updated_at=row.get('updatedOn'),canonical=url,apply_url=url))
+    return data.get('total'), jobs
+
+
+def _amazon(state, send):
+    cities = list(collector.AMAZON_TARGETS)
+    if not state.get('norms'):
+        city = cities[state.get('city',0)]
+        spec = collector.AMAZON_TARGETS[city]
+        data = send(collector.AMAZON_API,params=dict(base_query=spec['probe'],offset=0,
+                                                      result_limit=100,sort='relevant'))
+        norms = {norm for j in data['jobs'] for norm in collector._amazon_norms(j)
+                 if city.casefold() in norm.casefold()
+                 and collector._amazon_country_ok(j,norm,spec['country_codes'])}
+        if not norms or any(len(n)>256 for n in norms):
+            raise ValueError('missing normalized location')
+        return [],dict(state,norms=sorted(norms))
+    params = {'normalized_location[]':state['norms'][0],'offset':state.get('offset',0),
+              'base_query':'','result_limit':20,'sort':'relevant'}
+    data = send(collector.AMAZON_API,params=params)
+    jobs = []
+    for row in data['jobs']:
+        sid,url = collector._amazon_job_id(row),collector._amazon_job_url(row)
+        if not sid or urlsplit(url or '').netloc!='www.amazon.jobs':
+            raise ValueError('unverified job')
+        jobs.append(collector.compact_job('Amazon',sid,title=row['title'],
+            location=collector.clean_text(row.get('location')) or ', '.join(collector._amazon_norms(row)),
+            department=row.get('job_category') or row.get('business_category'),
+            published_at=row.get('posted_date') or row.get('posted_at'),
+            updated_at=row.get('updated_time'),canonical=url,apply_url=url))
+    following = _next(state,data['hits'],jobs)
+    if following is None:
+        city,norms = state.get('city',0),state['norms'][1:]
+        if norms or city+1<len(cities):
+            following = dict(city=city if norms else city+1,norms=norms)
+    return jobs,following
+
+
+def _next(state, total, jobs):
+    # Some Workday tenants report zero after the first page.
+    if state.get('offset') and total in (None,0) and 'norms' not in state:
+        total = state['total']
+    if isinstance(total,str) and total.isdecimal():
+        total = int(total)
+    offset = state.get('offset',0)+len(jobs)
+    seen = set(state.get('seen',[]))
+    seen.update(sha256(j['source_id'].encode()).hexdigest()[:32] for j in jobs)
+    if (type(total) is not int or total!=state.get('total',total) or total<offset
+            or len(jobs)>20 or (not jobs and offset<total) or len(seen)!=offset
+            or state.get('page',0)>=collector.MAX_PAGES or total>20*collector.MAX_PAGES):
+        raise ValueError('unreconciled inventory')
+    if offset<total:
+        return dict(state,offset=offset,total=total,seen=sorted(seen),page=state.get('page',0)+1)
+
+
+SLOTS = """INSERT OR IGNORE INTO jw_sample(day,source,digest)
+SELECT f.day,f.source,j.value FROM jw_fetch f,json_each(?2) j
+WHERE f.token=?1 AND f.expires>unixepoch()
+ AND NOT EXISTS (SELECT 1 FROM jw_sample a WHERE a.day=f.day AND a.source=f.source AND a.digest=j.value)
+ORDER BY j.key LIMIT max(0,4-(SELECT count(*) FROM jw_sample x JOIN jw_fetch y USING(day,source)
+ WHERE y.token=?1))"""
+SAMPLE = 'SELECT digest FROM jw_sample WHERE day=? AND source=?'
+
+
+def _sample(turn,lease,found):
+    keyed = {sha256(k.encode()).hexdigest():k for k in found}
+    turn(b.command(SLOTS,lease['token'],b.encode(list(keyed))))
+    slots = turn(b.command(SAMPLE,lease['day'],lease['source']))
+    return {keyed[x['digest']]:found[keyed[x['digest']]] for x in slots if x['digest'] in keyed},len(slots)
+
+
+def _prima(turn, route, lease):
+    """The legacy Prima parser visits every detail to identify cities. Bound that first pass too."""
+    name = lease['source']
+    url = route.mapping['ats']['inventory_url']
+    def fetch(target):
+        if urlsplit(target).netloc!='www.helloprima.com' or urlsplit(target).scheme!='https':
+            raise ValueError('invalid Prima host')
+        turn.spend(inventory=3)
+        response = collector.get_session().get(target,allow_redirects=False,timeout=collector.TIMEOUT)
+        response.raise_for_status()
+        if response.status_code!=200:
+            raise ValueError('unverified Prima redirect')
+        parser = collector.BasicTextLinkParser()
+        parser.feed(response.text)
+        return parser
+
+    links = {}
+    for link in fetch(url).links:
+        canonical = urljoin(url,link.get('href') or '')
+        path = urlsplit(canonical)
+        match = re.fullmatch('/it/carriere/offerte-lavoro/([a-zA-Z0-9_-]+)/?',path.path)
+        if (match and path.netloc==route.bucket and path.scheme=='https'
+                and not (path.query or path.fragment) and link.get('text')):
+            links[collector.key(name,match[1])] = (match[1],canonical,link['text'])
+    if not links:
+        raise ValueError('missing Prima inventory')
+    selected,_ = _sample(turn,lease,links)
+    jobs = []
+    for sid,canonical,title in selected.values():
+        parts = fetch(canonical).text_parts
+        location = next((v for v in parts if len(v)<=100 and collector.TARGET_LOCATION_RE.search(v)),None)
+        if location:
+            jobs.append(collector.compact_job(name,sid,title=title,location=location,
+                                              canonical=canonical,apply_url=canonical))
+    return jobs
+
+
+def collect(turn, day, routes, *, send=None):
+    """Retry only the current page. Earlier committed observations remain valid."""
+    lease = c.take(turn,day)
+    if not lease:
+        return None
+    route = routes.get(lease['source'])
+    if not route or route.signature!=lease['route']:
+        return c.finish(turn,lease,'integrity','ROUTE_CHANGED')
+    docs = turn.documents(routes)
+    sample = route.mapping.get('jw_sample') is True
+    prima = sample and route.adapter=='collect_prima_official'
+    if route.adapter not in PAGED and not prima:
+        if sample:
+            raise ValueError('unsupported sample adapter')
+        return c.accept(turn,lease,route,turn.fetch(route.mapping),docs)
+    saved = turn(b.command(READ,day,lease['source']))
+    state,count = (json.loads(saved[0]['cursor']),saved[0]['observed']) if saved else ({},0)
+    if send is None:
+        def send(url,**kwargs):
+            return _request(turn,url,**kwargs)
+
+    def failure(code,deadline=0):
+        status = 'partial' if saved or count else 'unavailable'
+        if lease['attempts']<3 and code in ('HTTP_429','UNREACHABLE','HTTP_5XX','TIMEOUT'):
+            status = 'retry'
+        return c.finish(turn,lease,status,code,count,deadline)
+
+    try:
+        if prima:
+            jobs,following = _prima(turn,route,lease),None
+        elif route.adapter=='collect_workday':
+            total,jobs = _workday(route.mapping,state.get('offset',0),send)
+            following = _next(state,total,jobs)
+        else:
+            jobs,following = _amazon(state,send)
+        found,errors = c.normalize(route,jobs)
+    except requests.RequestException as exc:
+        status = getattr(exc.response,'status_code',0)
+        if status==429:
+            deadline = c.retry_deadline(collector.throttle_deadline(exc,collector.utc_now()))
+            return failure('HTTP_429',deadline)
+        if status==403:
+            return failure('HTTP_403')
+        return failure('HTTP_5XX' if status>=500 else 'UNREACHABLE')
+    except (ValueError,TypeError,KeyError,IndexError,AttributeError,collector.CollectorError):
+        return failure('SCHEMA_CHANGED')
+    if sample and not prima:
+        found,slots = _sample(turn,lease,found)
+    bad,deadline = c.ingest(turn,lease,found,docs)
+    if deadline:
+        return failure('HTTP_429',deadline)
+    count = slots if sample and not prima else count+len(found)
+    if errors or bad:
+        return failure('BAD_RECORD')
+    if sample and (count>=4 or following is None):
+        return c.finish(turn,lease,'partial','SAMPLE',count)
+    if following is None:
+        return c.finish(turn,lease,'ok','VERIFIED',count)
+    turn(b.command(ADVANCE,lease['token'],b.encode(following),count))
+    return dict(source=lease['source'],outcome='waiting',code='CONTINUE',observed=count)
