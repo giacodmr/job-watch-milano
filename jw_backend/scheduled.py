@@ -50,8 +50,8 @@ class Connector:
             raise service.Unconfirmed('unconfirmed delete')
 
 
-def envelope(batch, rows):
-    if not isinstance(rows,list) or not 1<=len(rows)<=5:
+def envelope(batch, rows, items):
+    if not isinstance(rows,list) or not 1<=len(rows)<=5 or len(rows)!=len(items):
         raise ValueError('invalid count')
     answers = []
     for i,values in enumerate(rows,1):
@@ -61,6 +61,11 @@ def envelope(batch, rows):
         if not isinstance(extra,dict) or extra.keys()-DEFAULTS.keys():
             raise ValueError('unsupported option')
         item = dict(zip(FIELDS,values[:10],strict=True))
+        number = item['evidence']
+        source = items[i-1]
+        if (source['ref']!=i or type(number) is not int or number not in source['quotes']):
+            raise ValueError(f'row {i}: choose an existing integer quote number')
+        item['evidence'] = source['quotes'][number]
         answers.append(dict(item,ref=i,**(DEFAULTS | extra)))
     return b.encode(dict(schema=semantic.SCHEMA,batch=batch,answers=answers))
 
@@ -85,7 +90,17 @@ def excerpts(packet):
             parts.append(body[start:last])
             if len(parts)>=5:
                 break
-        items.append(dict(item,text=' […] '.join(parts)))
+        quotes = {}
+        for part in parts:
+            while part:
+                split = part.rfind(' ',120,220) if len(part)>220 else len(part)
+                if split<0:
+                    split = 220
+                segment,part = part[:split].strip(),part[split:].strip()
+                if segment:
+                    quotes[len(quotes)+1] = segment
+        items.append(dict(ref=item['ref'],company=item['company'],title=item['title'],
+                          location=item['location'],market=item['market'],quotes=quotes))
     return items
 
 
@@ -128,11 +143,12 @@ def run(host, day, routes):
             packet = host.reader('NEXT')
             if not packet or packet['batch']!=batch:
                 raise service.Unconfirmed('resume mismatch')
+        items = excerpts(packet)
         error = None
         for _ in range(3):
-            data = exchange('read',dict(batch=packet['batch'],items=excerpts(packet),error=error))
+            data = exchange('read',dict(batch=packet['batch'],items=items,error=error))
             try:
-                raw = envelope(packet['batch'],data)
+                raw = envelope(packet['batch'],data,items)
                 receipt = host.reader(raw)
             except ValueError as exc:
                 error = str(exc)[:65]
@@ -142,7 +158,7 @@ def run(host, day, routes):
             receipts.append(receipt['confirmed'])
             break
         else:
-            raise service.Paused('invalid answers')
+            raise service.Paused('invalid answers: '+error)
     turn = host.turn('preview')
     turn(b.command(q.SEAL,day))
     status = host.status(turn,day)

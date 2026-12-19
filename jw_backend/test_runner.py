@@ -257,7 +257,7 @@ class Cloud(unittest.TestCase):
         def read(op,packet):
             self.assertEqual(op,'read')
             self.assertIsNone(packet['error'])
-            return [[80 if i else 35,'fit','strategy','cv','junior','unknown','career',
+            return [[80 if i else 35,'fit',1,'cv','junior','unknown','career',
                      'challenge','possible','learning'] for i,_ in enumerate(packet['items'])]
         with patch.object(budget.Turn,'fetch',side_effect=fetch), \
                 patch.object(pages.details,'details',return_value=lambda k,j:'strategy '*100), \
@@ -271,12 +271,20 @@ class Cloud(unittest.TestCase):
 
     def test_scheduled_reader_cannot_change_identity_or_send_sql(self):
         from . import scheduled
-        row=[78,'why','strategy','fit','junior','unknown','career','scope','screening','growth']
+        row=[78,'why',1,'fit','junior','unknown','career','scope','screening','growth']
+        items=[dict(ref=1,quotes={1:'exact phrase'})]
+        raw=scheduled.envelope('f'*32,[row],items)
+        self.assertEqual(json.loads(raw)['answers'][0]['evidence'],'exact phrase')
+        for bad in (True,0,'1','incorrect phrase',2):
+            self.assertRaises(ValueError,scheduled.envelope,'f'*32,[[78,'why',bad]+row[3:]],items)
         for option in ({'sql':'UPDATE'},{'ref':3},{'decision':'keep'}):
-            self.assertRaises(ValueError,scheduled.envelope,'f'*32,[row+[option]])
-        self.assertRaises(ValueError,scheduled.envelope,'f'*32,[row]*6)
+            self.assertRaises(ValueError,scheduled.envelope,'f'*32,[row+[option]],items)
+        self.assertRaises(ValueError,scheduled.envelope,'f'*32,[row]*6,items)
         body='sample '*500+'minimum 3 years of experience'
-        view=scheduled.excerpts(dict(items=[dict(text=body)]))[0]['text']
+        source=dict(text=body,ref=1,company='A',title='B',market='milan',location='Milano')
+        quotes=scheduled.excerpts(dict(items=[source]))[0]['quotes']
+        self.assertTrue(all(0<len(q)<=220 and q in body for q in quotes.values()))
+        view=' […] '.join(quotes.values())
         self.assertIn('3 years',view)
         self.assertNotIn(body,view)
 
