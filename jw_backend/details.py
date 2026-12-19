@@ -27,11 +27,42 @@ PAUSE = """INSERT INTO jw_detail_pause(host,until_at) VALUES(?,max(unixepoch()+9
 ON CONFLICT(host) DO UPDATE SET until_at=max(until_at,excluded.until_at) RETURNING until_at"""
 
 
+QONTO_PATH = '/posting-api/job-board/qonto'
+
+
+def qonto_rows(data):
+    """Ashby includes private-to-the-runner descriptions in its public board response."""
+    rows = data['jobs']
+    if not isinstance(rows,list) or not rows:
+        raise ValueError('empty board')
+    listed = {}
+    for row in rows:
+        if row.get('isListed') is False:
+            continue
+        sid = row['id']
+        if (row.get('isListed') is not True or not re.fullmatch('[a-zA-Z0-9_-]+',sid)
+                or sid in listed or row['jobUrl']!='https://jobs.ashbyhq.com/qonto/'+sid):
+            raise ValueError('unverified posting')
+        listed[sid] = row
+    if not listed:
+        raise ValueError('no public postings')
+    return listed
+
+
+def qonto_text(row):
+    text = row.get('descriptionPlain')
+    if not isinstance(text,str) or len(' '.join(text.split()))<120:
+        raise FileNotFoundError('missing description')
+    return text
+
+
 def endpoint(route, key, job):
     prefix = route.mapping['company'] + '::'
     if not key.startswith(prefix):
         raise FileNotFoundError('inconsistent identity')
     sid = key[len(prefix):]
+    if route.adapter=='collect_ashby' and prefix=='Qonto::':
+        return 'api.ashbyhq.com', QONTO_PATH, sid
     if route.adapter in postings.ADAPTERS:
         return postings.endpoint(route,job,sid)
     if route.adapter == 'collect_greenhouse':
@@ -117,11 +148,13 @@ def details(run, routes, *, before=None):
                 raw = bytearray()
                 for block in response.iter_content(16384):
                     raw.extend(block)
-                    if len(raw) > 1024 * 1024:
+                    if len(raw) > (8 if route.adapter=='collect_ashby' else 1) * 1024 * 1024:
                         raise FileNotFoundError('oversize detail')
             if structured:
                 return postings.extract(raw,job,sid)
             data = json.loads(raw)
+            if route.adapter=='collect_ashby':
+                return qonto_text(qonto_rows(data)[sid])
             return extract(route.adapter, data, sid, job)
         except (requests.RequestException, ValueError, TypeError, KeyError, AttributeError,
                 AssertionError, RecursionError):

@@ -168,6 +168,81 @@ class Cloud(unittest.TestCase):
         self.assertFalse(self.db.execute('SELECT * FROM jw_sample').fetchall())
         self.assertTrue(self.host.preview()['partial'])
 
+    def test_explicit_extension_does_not_change_default_registry(self):
+        self.assertEqual(tuple(runner.shortlist()),runner.TARGETS)
+        self.assertEqual(runner.shortlist(companies=['Qonto'])['Qonto'].adapter,'collect_ashby')
+        self.assertEqual(c.registry()['Qonto'].adapter,'collect_lever')
+        for bad in ([],['Qonto']*2,['Other'],list(runner.EXTENSION)):
+            self.assertRaises(service.Paused,runner.shortlist,companies=bad)
+
+    @staticmethod
+    def ashby(i):
+        return dict(id=str(i),title='Business Analyst',location='Paris',
+                    secondaryLocations=[dict(location='Milan, IT')],isListed=True,
+                    descriptionPlain='private consulting '*15,jobUrl='https://jobs.ashbyhq.com/qonto/'+str(i))
+
+    def test_secondary_market_and_embedded_description_bounded(self):
+        self.routes=runner.shortlist(companies=['Qonto'])
+        rows=[dict(self.ashby(99),isListed=False)]+[self.ashby(i) for i in range(7)]
+        with patch.object(pages,'_request',return_value=dict(jobs=rows)), patch('requests.get') as fetch:
+            state=self.host.tick(DAY,self.routes)
+        fetch.assert_not_called()
+        self.assertEqual(state['source']['observed'],4)
+        self.assertEqual(state['source']['code'],'SAMPLE')
+        self.assertEqual(len(self.store.data),4)
+        self.assertNotIn('private consulting',' '.join(self.db.iterdump()))
+        self.assertFalse(self.db.execute("SELECT id FROM jw_item WHERE id='Qonto::99'").fetchall())
+
+    def test_missing_ashby_text_recovers_after_restart(self):
+        self.routes=runner.shortlist(companies=['Qonto'])
+        with patch.object(pages,'_request',return_value=dict(jobs=[dict(self.ashby(1),descriptionPlain='')])):
+            self.assertEqual(self.host.tick(DAY,self.routes)['health'][0]['missing'],1)
+        self.restart()
+        with patch('requests.get',return_value=reply(dict(jobs=[self.ashby(1)]))) as fetch:
+            state=self.host.tick(DAY,self.routes)
+        self.assertEqual(fetch.call_args.args[0],'https://api.ashbyhq.com/posting-api/job-board/qonto')
+        self.assertEqual(state['health'][0]['missing'],0)
+        self.assertEqual(len(self.store.data),1)
+
+    def test_unverified_ashby_feed_does_not_imply_absence(self):
+        for rows in ([],[self.ashby(1)]*2,[dict(self.ashby(1),jobUrl='https://example.invalid/x')]):
+            self.assertRaises(ValueError,pages.details.qonto_rows,dict(jobs=rows))
+
+    def test_smartrecruiters_resumes_after_restart_and_uses_public_link(self):
+        self.routes=runner.shortlist(companies=['Roland Berger'])
+        row=dict(id='1',name='Business Analyst',location=dict(city='Paris'))
+        first,_=self.step(dict(totalFound=2,content=[row]))
+        self.assertEqual(first['sources'][0]['position'],1)
+        self.restart()
+        row.update(id='2',location=dict(city='Milan'))
+        data=dict(id='2',jobAd=dict(sections=dict(jobDescription=dict(text='client strategy '*18))))
+        with patch.object(pages,'_request',return_value=dict(totalFound=2,content=[row])) as send, \
+                patch('requests.get',return_value=reply(data)):
+            state=self.host.tick(DAY,self.routes)
+        self.assertEqual(send.call_args.kwargs['params']['offset'],1)
+        self.assertEqual(state['source']['observed'],1)
+        self.assertEqual(self.db.execute("SELECT info->>'$.canonical_url' FROM jw_item").fetchone()[0],
+                         'https://jobs.smartrecruiters.com/RolandBerger/2')
+
+    def test_greenhouse_limits_even_a_large_feed(self):
+        self.routes=runner.shortlist(companies=['Adyen'])
+        jobs=[c.collector.compact_job('Adyen',i,title='Intern',location='Milano',
+              canonical=f'https://example.invalid/{i}') for i in range(22)]
+        with patch.object(budget.Turn,'fetch',return_value=(dict(
+                coverage='VERIFIED',inventory_count=len(jobs),jobs=jobs),True)):
+            state=self.host.tick(DAY,self.routes)
+        self.assertEqual(state['source']['observed'],4)
+        self.assertEqual(state['source']['outcome'],'partial')
+
+    def test_greenhouse_partial_429_never_ingests_uncapped_rows(self):
+        self.routes=runner.shortlist(companies=['N26'])
+        with patch.object(budget.Turn,'fetch',return_value=(dict(
+                coverage='PARTIAL',failure_kind='HTTP_429',jobs=[{}]*25),True)):
+            state=self.host.tick(DAY,self.routes)
+        self.assertEqual(state['source']['outcome'],'retry')
+        self.assertEqual(state['source']['observed'],0)
+        self.assertEqual(state['source']['code'],'HTTP_429')
+
     def test_prima_limits_location_probes(self):
         r = fixture(*CASES[1])[0]
         r.mapping['jw_sample']=True

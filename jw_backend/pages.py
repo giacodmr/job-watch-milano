@@ -6,7 +6,7 @@ from urllib.parse import urljoin, urlsplit
 
 import requests
 import collector
-from . import backend as b, collection as c
+from . import backend as b, collection as c, details
 
 READ = 'SELECT cursor,observed FROM jw_cursor WHERE day=? AND source=?'
 ADVANCE = 'INSERT INTO jw_advance(token,cursor,observed) VALUES(?,?,cast(? AS INTEGER))'
@@ -152,6 +152,43 @@ def _prima(turn, route, lease):
     return jobs
 
 
+def _smart(mapping, state, send):
+    tenant = collector.sr_identifier(mapping['ats'])
+    if not re.fullmatch('[a-zA-Z0-9_-]+',tenant or ''):
+        raise ValueError('invalid tenant')
+    url = f'https://api.smartrecruiters.com/v1/companies/{tenant}/postings'
+    data = send(url,params=dict(limit=20,offset=state.get('offset',0),destination='PUBLIC'))
+    jobs = []
+    for row in data['content']:
+        sid = str(row.get('id') or row.get('uuid') or '')
+        if not re.fullmatch('[a-zA-Z0-9_-]+',sid):
+            raise ValueError('invalid posting')
+        loc = row['location']
+        location = ', '.join(loc[k] for k in ('city','region','country') if loc.get(k))
+        canonical = f'https://jobs.smartrecruiters.com/{tenant}/{sid}'
+        jobs.append(collector.compact_job(mapping['company'],sid,title=row['name'],
+            location=location,department=(row.get('department') or {}).get('label'),
+            employment_type=(row.get('typeOfEmployment') or {}).get('label'),
+            published_at=row.get('releasedDate'),updated_at=row.get('updatedDate') or row.get('lastUpdatedDate'),
+            canonical=canonical,apply_url=canonical))
+    if not data['totalFound']:
+        raise ValueError('unverified total')
+    return jobs,_next(state,data['totalFound'],jobs)
+
+
+def _qonto(send, docs):
+    rows = details.qonto_rows(send('https://api.ashbyhq.com'+details.QONTO_PATH))
+    jobs = []
+    for sid,row in rows.items():
+        locations = [row['location']]+[x['location'] for x in row.get('secondaryLocations') or []]
+        jobs.append(collector.compact_job('Qonto',sid,title=row['title'],location=' | '.join(locations),
+            department=row.get('department'),team=row.get('team'),employment_type=row.get('employmentType'),
+            published_at=row.get('publishedAt'),updated_at=row.get('updatedAt'),canonical=row['jobUrl']))
+    # Only the current turn owns this archive. Never serialize the board to the cursor.
+    docs.load = lambda key,job: details.qonto_text(rows[key.removeprefix('Qonto::')])
+    return jobs
+
+
 def collect(turn, day, routes, *, send=None):
     """Retry only the current page. Earlier committed observations remain valid."""
     lease = c.take(turn,day)
@@ -163,7 +200,10 @@ def collect(turn, day, routes, *, send=None):
     docs = turn.documents(routes)
     sample = route.mapping.get('jw_sample') is True
     prima = sample and route.adapter=='collect_prima_official'
-    if route.adapter not in PAGED and not prima:
+    smart = sample and route.adapter=='collect_smartrecruiters'
+    greenhouse = sample and route.adapter=='collect_greenhouse'
+    qonto = sample and route.adapter=='collect_ashby' and lease['source']=='Qonto'
+    if route.adapter not in PAGED and not (prima or smart or greenhouse or qonto):
         if sample:
             raise ValueError('unsupported sample adapter')
         return c.accept(turn,lease,route,turn.fetch(route.mapping),docs)
@@ -180,7 +220,25 @@ def collect(turn, day, routes, *, send=None):
         return c.finish(turn,lease,status,code,count,deadline)
 
     try:
-        if prima:
+        if smart:
+            jobs,following = _smart(route.mapping,state,send)
+        elif qonto:
+            jobs,following = _qonto(send,docs),None
+        elif greenhouse:
+            result,valid = turn.fetch(route.mapping)
+            if valid is not True or not isinstance(result,dict):
+                return c.finish(turn,lease,'integrity','INVALID_RESULT')
+            if result.get('coverage')!='VERIFIED' or result.get('failure_kind')=='HTTP_429' or result.get('retry_after_at'):
+                # Preserve transport errors and backoff without ingesting unbounded partial rows.
+                return c.accept(turn,lease,route,(dict(result,jobs=[]),True),docs)
+            if result.get('record_errors') or result.get('failure_kind'):
+                return failure('BAD_RECORD')
+            total = result.get('inventory_count')
+            if (type(total) is not int or total<=0 or not isinstance(result.get('jobs'),list)
+                    or len(result['jobs'])>total):
+                return failure('SCHEMA_CHANGED')
+            jobs,following = result['jobs'],None
+        elif prima:
             jobs,following = _prima(turn,route,lease),None
         elif route.adapter=='collect_workday':
             total,jobs = _workday(route.mapping,state.get('offset',0),send)

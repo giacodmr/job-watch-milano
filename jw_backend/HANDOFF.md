@@ -2,6 +2,42 @@
 
 Aggiornato il 19 dicembre 2026. Punto di ripresa [PR #66](https://github.com/giacodmr/job-watch-milano/pull/66), ramo `codex/jw-d1-backend-20261219`. Base esaminata `f275d41d0f474753e16e09247d303845bed58c20`. Primo commit del backend `92f056db061ff0e00f19eeb3460fc090ce4d06b1`. L'integrazione ATS è in `caa46a60740a44c2e9a54d8ad8d9cc8d2c68d4bc`, HEAD analizzato per l'archivio, con Validate Job Watch superato. Rileggere HEAD e CI della PR prima di modificare il codice. Consultare `AGENTS.md` e `jw_backend/README.md`. Le PR #58 e #59 sono distinte. Non integrarle implicitamente.
 
+## Prova diurna e ampliamento del 19 dicembre 2026
+
+Base `423b9f229cc289ea0e3ce464bf0ba022b5767239`, PR #66 in draft con Validate Job Watch superata. Due permessi dedicati, una sola task con due risorse temporanee Workers Free e il controllo pubblico delle nove fonti. Entrambe le prove sono concluse. Nessun permesso residuo per nuove task o risorse.
+
+### Cosa ha fatto la task
+
+- Pianificata alle 13:15:15 italiane, avviata alle 13:15:16,449 e completata alle 13:16:07,882. Circa 1,45 s di ritardo e 51,43 s di durata. Nessuna richiesta interattiva durante la prova. La notifica sul telefono non è verificata.
+- Con la sessione autenticata Cloudflare ha letto un riferimento pendente in una tabella di prova D1, recuperato una JD pubblica da KV, assegnato 78/100 e confermato una sola scrittura condizionata alla risposta assente. Nessuna credenziale nel prompt. Il profilo sintetizzato e una sola posizione erano predisposti dall'operatore. Il connettore generico permette operazioni più ampie di quelle richieste e il prompt da solo non impone privilegi minimi.
+- Dopo il completamento, l'operatore ha riletto la decisione, verificato impronta del testo e citazione letterale e inserito la risposta nel formato jw.fit.1. Nessuna deduzione automatica del minimo numerico da un intervallo. Con il codice Python e la sequenza SQL prodotta su SQLite ed eseguita tramite connettore sul D1 migrato fino alla 0008, registrazione, accettazione, rilettura della ricevuta e anteprima sono riuscite. Una sola ricevuta anche dopo replica, un selezionato, edizione sealed, partial e ready. Nessuna consegna. Per le sole 15 istruzioni del protocollo, 65 righe lette e 31 scritte secondo D1. Esclusi schema, prova task e controlli. File D1 229.376 byte. quick_check ok, nessun errore di chiave esterna.
+- Rimozione del database e del namespace temporanei confermata. Confrontati gli identificativi delle tre basi dati e dell'unico namespace preesistenti prima e dopo. Nessun deploy o cambiamento del flusso attuale. La task non ha eseguito il collector, la prenotazione delle quote, il protocollo di accettazione o la pulizia. Non confondere la prova di trasporto con un'esecuzione di produzione.
+
+### Copertura osservata
+
+| Fonte | Inventario | In area | Osservazione |
+| --- | ---: | ---: | --- |
+| Mastercard | 482 | 15 | Londra. Dettaglio tentato con 429 |
+| Visa | 989 | 3 | Milano. Dettaglio tentato con 429 |
+| Nike | 589 | 2 | Vendita al dettaglio in Italia |
+| Qonto | 58 | 5 | Ashby, due sedi secondarie incluse |
+| Adyen | 206 | 2 | Greenhouse |
+| Wise | 319 | 0 | SmartRecruiters |
+| Scalapay | 9 | 6 | Greenhouse |
+| N26 | 22 | 0 | Greenhouse |
+| Roland Berger | 221 | 4 | SmartRecruiters |
+| Totale | 2.895 | 37 | 22 in Italia, 15 a Londra |
+
+Le sei aziende aggiuntive sono già registrate. Il conteggio indica record di inventario e corrispondenze geografiche, non annunci nuovi o promossi. Non è un confronto con la cronologia della produzione. Gli inventari Workday hanno risposto dopo l'attesa, con identificativi distinti pari al totale dichiarato. Per Visa il precedente tentativo era sulla pagina carriere anziché sull'endpoint CXS, quindi non prova un blocco di quell'endpoint. Per i dettagli i due 429 restano scoperture. Otto JD leggibili su otto richieste mirate fra Adyen, Scalapay e Roland Berger. Non è stata verificata la completezza di ogni JD delle nove fonti.
+
+Il vecchio Lever di Qonto rispondeva senza annunci. La pagina ufficiale rimanda ad Ashby. Verificati 58 identificativi distinti e testi disponibili sulle cinque corrispondenze nel feed. Nessuna modifica alle mappe operative. Provato il nuovo parser SmartRecruiters sui dati pubblici di Roland Berger e Wise, con le stesse chiavi in area del collector esistente. Verificato il link pubblico di un annuncio. Il caricamento dei dati reali è stato eseguito per componenti. Limiti di campionamento, ripartenza del cursore, recupero Ashby e backoff Greenhouse del runner sono testati con fixture inventate.
+
+Verifica offline con Python 3.13.5, `/usr/bin/python3 -B tools/offline_unittest.py discover -s jw_backend -t . -q`. 115 test superati. Rileggere lo SHA effettivo e la CI prima di riprendere.
+
+### Prossimo passo
+
+Collegare la task al solo protocollo NEXT e conferma con permessi tecnicamente limitati, verificando l'identità supportata prima di distribuire un Worker. Eseguire il giro completo su 10–20 posizioni con un unico operatore cloud e preflight effettivo del residuo REST, oggi assente nel connettore. Includere il recupero dei dettagli sospesi. Per misurare gli scarti errati servono etichette indipendenti anche sui filtri. Solo dopo, confronto parallelo con la produzione per più mattine, misurando coda, copertura e orario effettivo di chiusura. La soglia attuale di SEAL consente di chiudere dalle 09:00. Per anticiparla occorre distinguere esplicitamente edizione pronta e orario di presentazione.
+
 ## Pilot reale del 19 dicembre 2026
 
 Verifica interattiva autorizzata sulla base `8549ea13a59a15f2c9ea4ebc9466d693d1e574c9`. Workers Free attivo confermato dall'utente e dalla dashboard. Risorse dedicate temporanee. Produzione, pianificazioni e main invariati.
@@ -22,10 +58,6 @@ Verifica interattiva autorizzata sulla base `8549ea13a59a15f2c9ea4ebc9466d693d1e
 - Misure dirette comprendenti schema, query di prova e controlli finali. 156 operazioni SQL, 1.317 righe lette, 417 scritte dai metadati D1. File finale 237.568 byte. KV ha confermato 11 PUT, 29 GET, 8 DELETE e una lista. La telemetria aggregata non era ancora allineata al controllo finale. Eliminazione del solo DB e namespace della prova confermata, inventario iniziale ripristinato per identificativo. Nessuna autorizzazione residua per nuove risorse o task.
 - Analisi qualitativa nel contesto della stessa sessione ChatGPT, senza etichette indipendenti. Nessuna precisione o richiamo stimabile. I minimi retributivi Amazon non costituiscono tetti. Riesaminare i casi di vendita prevalente, ruolo Associate e inquadramento elevato. Considerare separatamente le perdite di copertura su Workday. Non attribuire a un'azienda priva di risposta zero posizioni.
 - Test successivi con rete interdetta e fixture sintetiche. Con Python 3.13.5 eseguito `/usr/bin/python3 -B tools/offline_unittest.py discover -s jw_backend -t . -q`. 108 test superati. Non sono state inserite JD vere in repository o fixture.
-
-### Prossimo esperimento
-
-Separare il problema di raccolta Workday da quello dell'accesso della task. Verificare su un runner cloud consentito se la fonte restituisce un inventario dopo il backoff, senza aggirare blocchi. Dimostrare con consenso dedicato che una task può chiedere e confermare un lotto remoto senza ricevere privilegi amministrativi. Evitare di ricostruire infrastruttura o di replicare la prova sintetica già riuscita. Per estendere il perimetro partire dagli estrattori già ammessi di famiglie diverse e distinguere nuove aziende da sonde da convertire in inventari reali.
 
 ## Integrazione del 19 dicembre 2026, prima del pilot reale
 

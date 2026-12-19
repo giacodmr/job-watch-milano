@@ -23,14 +23,33 @@ RECOVERY = """SELECT count(*) AS tracked,
  min(CASE WHEN failures<cast(? AS INTEGER) THEN due END) AS next_retry
  FROM jw_recovery"""
 TARGETS = ('Mastercard','Amazon','Prima Assicurazioni','Visa','Nike')
+EXTENSION = {'Qonto':'collect_lever','Wise':'collect_smartrecruiters',
+             'Roland Berger':'collect_smartrecruiters','Scalapay':'collect_greenhouse',
+             'N26':'collect_greenhouse','Adyen':'collect_greenhouse'}
 
 
-def shortlist(root=None):
+def shortlist(root=None, *, companies=TARGETS):
+    """Fixed allowlist, at most five companies per isolated edition."""
+    if (not isinstance(companies,(tuple,list)) or not 1<=len(companies)<=5
+            or len(set(companies))!=len(companies)):
+        raise service.Paused('invalid pilot size')
     routes = collection.registry(root)
-    result = {name:routes[name] for name in TARGETS}
-    if any(v.adapter not in pages.PAGED | {'collect_prima_official'} for v in result.values()):
-        raise service.Paused('pilot mapping changed')
-    return {k:replace(v,mapping=dict(v.mapping,jw_sample=True)) for k,v in result.items()}
+    result = {}
+    for name in companies:
+        route = routes.get(name)
+        expected = EXTENSION.get(name)
+        if name in TARGETS:
+            expected = {'Amazon':'collect_amazon','Prima Assicurazioni':'collect_prima_official'}.get(
+                name,'collect_workday')
+        if not route or not expected or route.adapter!=expected:
+            raise service.Paused('pilot mapping changed')
+        if name=='Qonto':
+            # Only the pilot follows the new board. Never change the legacy registry in place.
+            ats = dict(family='Ashby',tenant='qonto',inventory_url='https://jobs.ashbyhq.com/qonto')
+            route = replace(route,adapter='collect_ashby',bucket='api.ashbyhq.com',
+                            mapping=dict(route.mapping,ats=ats))
+        result[name] = replace(route,mapping=dict(route.mapping,jw_sample=True))
+    return result
 
 
 def remote(account, database, namespace, *, d1_token, kv_token, analytics_token,
@@ -195,6 +214,7 @@ def main():
     parser = argparse.ArgumentParser(description='Isolated Job Watch pilot, no provisioning or delivery')
     parser.add_argument('action',choices=['advance','reader','maintain','preview','status'])
     parser.add_argument('--day',default=datetime.now(ZoneInfo('Europe/Rome')).date().isoformat())
+    parser.add_argument('--company',action='append',choices=TARGETS+tuple(EXTENSION))
     parser.add_argument('--config-fd',required=True,type=int)
     parser.add_argument('--channel-fd',required=True,type=int)
     args = parser.parse_args()
@@ -216,7 +236,7 @@ def main():
         if out.isatty():
             raise PermissionError('private channel required')
         if args.action=='advance':
-            value = host.advance(args.day,shortlist())
+            value = host.advance(args.day,shortlist(companies=args.company or TARGETS))
         elif args.action=='status':
             turn = host.turn('preview')
             value = host.status(turn,args.day)
