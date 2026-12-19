@@ -7,8 +7,9 @@ import { Companies } from './Companies';
 import { Panels } from './Panels';
 import { Drawer } from './ui';
 import { externalJob } from './demo';
-import { apply, type Command } from './registry';
-import { load, save, fresh, type Demo } from './storage';
+import type { Command } from './registry';
+import { clearLegacy } from './storage';
+import { connect, type Connection, type Undo, type View as SnapshotView } from './demo-session';
 import { labels, type Page, type Screen, type Overlay, type Job } from './types';
 
 const routes: Record<Page, string> = {
@@ -34,25 +35,142 @@ function reference(job: Job) {
 }
 
 export default function App() {
+  const [connection, set] = useState<Connection | null>(null);
+  const [failed, fail] = useState(false);
+  useEffect(() => {
+    let active = true;
+    let close: (() => void) | undefined;
+    connect()
+      .then((c) => {
+        if (!active) return c.backend.close();
+        close = c.backend.close;
+        set(c);
+      })
+      .catch(() => {
+        if (active) fail(true);
+      });
+    return () => {
+      active = false;
+      close?.();
+    };
+  }, []);
+  if (failed)
+    return (
+      <main className="empty" role="alert">
+        <h1>Archivio demo non disponibile</h1>
+        <p>Chiudi le altre schede della demo e riapri la dashboard.</p>
+        <button className="btn" onClick={() => location.reload()}>
+          Riprova
+        </button>
+      </main>
+    );
+  if (!connection)
+    return (
+      <p className="empty" role="status">
+        Apertura della demo…
+      </p>
+    );
+  return <Dashboard {...connection} />;
+}
+
+function Dashboard({ backend, initial, local, recovery }: Connection) {
   const [{ page, filter }, route] = useState(current);
   const [epoch, remount] = useState(0);
-  const [{ data, local }, store] = useState(load);
+  const [snapshot, store] = useState(initial);
+  const { data } = snapshot;
+  const busy = useRef(false);
+  const [saving, setSaving] = useState(false);
   const { order, compact, registry, read } = data;
   const { jobs } = registry;
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [pending, confirm] = useState<Job | null>(null);
-  const [notice, announce] = useState<{ message: string; undo?: Demo } | null>(null);
+  const [notice, announce] = useState<{ message: string; undo?: Undo } | null>(
+    recovery.length
+      ? {
+          message: recovery.includes('unknown')
+            ? 'Una modifica resta da verificare. Ricarica la pagina.'
+            : 'Stato aggiornato dopo la riapertura',
+        }
+      : null,
+  );
   const pageRef = useRef<HTMLDivElement>(null);
   const focusPage = () => {
     window.scrollTo(0, 0);
     pageRef.current?.focus({ preventScroll: true });
   };
-  function persist(next: Demo, reset = false) {
-    store({ data: next, local: (local || reset) && save(next) });
+  // Never overwrite an open editor with another tab's version.
+  useEffect(() => {
+    if (overlay || pending || !local) return;
+    let active = true;
+    function refresh() {
+      if (busy.current) return;
+      backend
+        .read()
+        .then((latest) => {
+          if (
+            active &&
+            !busy.current &&
+            (latest.generation !== snapshot.generation || latest.serial > snapshot.serial)
+          ) {
+            store(latest);
+            announce({ message: 'Modifiche aggiornate da un’altra scheda' });
+          }
+        })
+        .catch(() => {
+          if (active) announce({ message: 'Archivio non disponibile. Ricarica la pagina.' });
+        });
+    }
+    window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refresh);
+    };
+  }, [backend, local, snapshot, overlay, pending]);
+
+  async function commit(change: () => Promise<unknown>, done: (view: SnapshotView) => void) {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    try {
+      const result = await change();
+      const latest = await backend.read();
+      store(latest);
+      if (result === 'unknown' || result === 'superseded' || result === 'rejected') {
+        confirm(null);
+        setOverlay(null);
+        announce({
+          message:
+            result === 'unknown'
+              ? 'Esito da verificare. Ricarica la pagina prima di riprovare.'
+              : 'La posizione è cambiata. Verifica lo stato aggiornato.',
+        });
+      } else done(latest);
+    } catch {
+      let message = 'Salvataggio non verificato. Ricarica la pagina prima di riprovare.';
+      try {
+        const latest = await backend.read();
+        if (latest.generation !== snapshot.generation || latest.serial !== snapshot.serial) {
+          store(latest);
+          message = 'Archivio aggiornato. Controlla la modifica prima di riprovare.';
+        }
+      } catch {
+        /* Keep the last readable view. */
+      }
+      setOverlay(null);
+      confirm(null);
+      announce({ message });
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
   }
   const open: Screen['open'] = (next) => {
     setOverlay(next);
-    if (next?.kind === 'alerts' && !read) persist({ ...data, read: true });
+    if (next?.kind === 'alerts' && !read)
+      void commit(
+        () => backend.preferences(snapshot, { read: true }),
+        () => {},
+      );
   };
   const go: Screen['go'] = (page, filter = '') => {
     setOverlay(null);
@@ -97,33 +215,32 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  function run(cmd: Command) {
-    const { registry: next, result } = apply(registry, cmd);
-    confirm(null);
-    if (result !== 'ok') {
-      setOverlay(null);
-      announce({
-        message:
-          result === 'duplicate'
-            ? 'Operazione già registrata'
-            : 'Modifica non applicata. Riapri la posizione e controlla lo stato.',
-      });
-      return;
-    }
-    const job = next.jobs.find((j) => j.id === cmd.id)!;
-    persist({ ...data, registry: next });
-    if (page === 'crm' && (cmd.kind === 'add' || jobs.find((j) => j.id === job.id)?.status !== job.status))
-      go('crm', job.status);
-    if (cmd.kind === 'decide') {
-      setOverlay(null);
-      announce({
-        message: job.status === 'sent' ? 'Invio registrato nella demo' : job.co + ' · ' + labels[job.status],
-        undo: data,
-      });
-    } else {
-      announce(null);
-      setOverlay({ kind: 'crm', id: job.id });
-    }
+  function run(cmd: Command, confirmed = false) {
+    const before = jobs.find((j) => j.id === cmd.id);
+    void commit(
+      () => backend.execute(snapshot, cmd, confirmed),
+      (latest) => {
+        confirm(null);
+        const job = latest.data.registry.jobs.find((j) => j.id === cmd.id);
+        if (!job || job.version !== cmd.version + 1 || latest.generation !== snapshot.generation) {
+          setOverlay(null);
+          announce({ message: 'Stato aggiornato. Verifica la posizione.' });
+          return;
+        }
+        if (page === 'crm' && (cmd.kind === 'add' || before?.status !== job.status)) go('crm', job.status);
+        if (cmd.kind === 'decide' && before) {
+          setOverlay(null);
+          announce({
+            message:
+              job.status === 'sent' ? 'Invio registrato nella demo' : job.co + ' · ' + labels[job.status],
+            undo: { before, operation: cmd.operation, generation: snapshot.generation },
+          });
+        } else {
+          announce(null);
+          setOverlay({ kind: 'crm', id: job.id });
+        }
+      },
+    );
   }
   const screen: Screen = {
     jobs,
@@ -141,7 +258,11 @@ export default function App() {
       const job = externalJob(title, co, city, data, status);
       run({ ...reference(job), kind: 'add', job });
     },
-    toggleDensity: () => persist({ ...data, compact: !compact }),
+    toggleDensity: () =>
+      void commit(
+        () => backend.preferences(snapshot, { compact: !compact }),
+        () => {},
+      ),
   };
   const View = page === 'home' ? Home : page === 'crm' ? Crm : page === 'companies' ? Companies : Offers;
   return (
@@ -158,7 +279,7 @@ export default function App() {
       </a>
       <Navigation {...screen} />
       <main>
-        <div id="page" ref={pageRef} tabIndex={-1}>
+        <div id="page" aria-busy={saving} ref={pageRef} tabIndex={-1}>
           <Top {...screen} read={read} local={local} />
           {!local && (
             <p role="status" className="info">
@@ -179,7 +300,8 @@ export default function App() {
               </button>
               <button
                 className="btn black"
-                onClick={() => run({ ...reference(pending), kind: 'decide', status: 'sent' })}
+                disabled={saving}
+                onClick={() => run({ ...reference(pending), kind: 'decide', status: 'sent' }, true)}
               >
                 Conferma invio
               </button>
@@ -199,16 +321,27 @@ export default function App() {
             key={JSON.stringify(overlay)}
             {...screen}
             local={local}
-            reset={() => {
-              persist(fresh(), true);
-              go('home');
-              announce({ message: 'Demo ripristinata' });
-            }}
-            preferences={(order, compact) => {
-              persist({ ...data, order, compact });
-              open(null);
-              announce({ message: 'Preferenze aggiornate' });
-            }}
+            editions={snapshot.editions}
+            decisions={snapshot.receipts.length}
+            reset={() =>
+              void commit(
+                () => backend.reset(snapshot),
+                () => {
+                  if (local) clearLegacy();
+                  go('home');
+                  announce({ message: 'Demo ripristinata' });
+                },
+              )
+            }
+            preferences={(order, compact) =>
+              void commit(
+                () => backend.preferences(snapshot, { order, compact }),
+                () => {
+                  open(null);
+                  announce({ message: 'Preferenze aggiornate' });
+                },
+              )
+            }
           />
         )
       )}
@@ -217,8 +350,10 @@ export default function App() {
         {notice?.undo && (
           <button
             onClick={() => {
-              persist({ ...data, registry: notice.undo!.registry });
-              announce({ message: 'Modifica annullata' });
+              void commit(
+                () => backend.undo(snapshot, notice.undo!),
+                () => announce({ message: 'Modifica annullata' }),
+              );
             }}
           >
             Annulla

@@ -2,7 +2,7 @@
 
 19 dicembre 2026 · [Dashboard V2](DASHBOARD_V2.md) · [Schemi TypeScript e Zod](../shared/dashboard-v2.ts) · [Client](../src/dashboard-v2/decision-client.ts) · [Simulatore SQLite](../tests/helpers/dashboard-v2-service.ts)
 
-**Stato** — Contratto eseguibile con dati sintetici per un solo utente. Due client simulano la dashboard e la chat. Le schermate continuano a usare i dati dimostrativi del browser. Nessun endpoint, account, collegamento ChatGPT o servizio remoto è attivo tramite questo modulo.
+**Stato** — Contratto eseguibile con dati sintetici per un solo utente. Due client simulano la dashboard e la chat. React usa il client con un trasporto simulato persistente in IndexedDB. Il simulatore SQLite verifica separatamente lo schema backend. Nessun endpoint, account, collegamento ChatGPT o servizio remoto è attivo tramite questo modulo.
 
 ## Come si identifica un'opportunità
 
@@ -59,9 +59,15 @@ Per ogni intenzione il chiamante genera un identificativo univoco `operation` e 
 
 Il protocollo distingue errori di formato e permessi (`invalid`, `forbidden`), disponibilità e integrità (`unavailable`, `not_found`, `inconsistent`), conflitti (`revision_conflict`, `version_conflict`, `operation_conflict`) e operazioni vietate (`closed`, `invalid_transition`). Una lettura Daily fallita non diventa una lista vuota.
 
+## Collegamento alla demo React
+
+Il [client della sessione](../src/dashboard-v2/demo-session.ts) legge daily, invia decide per Salva e per gli invii confermati delle posizioni Daily e rilegge state. Il [trasporto](../src/dashboard-v2/demo-service.ts) applica controlli su canale, edizione, versione e generazione. Il registro sintetico include informazioni locali aggiuntive per le schermate. Le azioni CRM, le candidature manuali, Da candidare, Scarta, il ripristino e le preferenze non simulano nuove API della PR 68.
+
+Il lettore ora ammette una posizione riaperta con versione positiva per gestire l'annullamento locale senza riutilizzare versioni. La versione zero richiede sempre open. Nel simulatore il contatore include rettifiche locali e lo stato iniziale delle posizioni già salvate o inviate. Su SQLite resta il conteggio degli eventi reali dello schema di prova. Il comando in attesa viene archiviato nello stesso documento della ricevuta fino alla conferma. Al riavvio recover usa soltanto receipt e state. La rimozione del comando verificato avviene nel solo archivio locale.
+
 ## Prove e limiti
 
-Base dashboard [ec3a86b](https://github.com/giacodmr/job-watch-milano/commit/ec3a86b752d4c88f9ec17046953b5bb133bcb578). Schema backend di riferimento [PR 68, af24692](https://github.com/giacodmr/job-watch-milano/tree/af24692b4f8eb44624bb7fc3334f697b93f5c8e2/jw_backend/migrations). Con Node 24 e dipendenze del lockfile, i controlli si eseguono da `apps/web`.
+Base del contratto [ec3a86b](https://github.com/giacodmr/job-watch-milano/commit/ec3a86b752d4c88f9ec17046953b5bb133bcb578). Schema backend di riferimento [PR 68, af24692](https://github.com/giacodmr/job-watch-milano/tree/af24692b4f8eb44624bb7fc3334f697b93f5c8e2/jw_backend/migrations). Con Node 24.24.0 (serve il supporto serialize e deserialize di node:sqlite) e dipendenze del lockfile, i controlli si eseguono da `apps/web`.
 
 ```sh
 npm run dashboard:test
@@ -69,13 +75,13 @@ npm run dashboard:build
 npm run build
 ```
 
-- 40 test superati, di cui 8 sul [client](../tests/dashboard-v2-client.test.ts) e 7 di [integrazione](../tests/dashboard-v2-integration.test.ts). TypeScript strict e le due build Vite sono passati.
-- La [fixture](../tests/helpers/dashboard-v2-fixture.sql) contiene 16 istruzioni delle migrazioni 0001, 0002 e 0009, compresi i trigger di congelamento e salvataggio. I sette casi sono stati ripetuti separatamente caricando tutte le 11 migrazioni in ordine al posto della fixture, con file verificati rispetto agli oggetti Git del commit indicato. Tutti superati. Ripetere il confronto quando cambia lo schema.
-- Si usa una sola connessione SQLite in memoria. Due client con la stessa versione verificano il conflitto logico. Restano da provare la concorrenza distribuita e il recupero dopo il riavvio. La tabella temporanea delle ricevute sparisce alla chiusura della connessione.
+- 54 test superati, inclusi 4 sull’archivio, 7 sulla sessione, 3 sul riavvio, 8 sul [client](../tests/dashboard-v2-client.test.ts) e 7 di [integrazione](../tests/dashboard-v2-integration.test.ts). TypeScript strict e le due build Vite sono passati.
+- La [fixture](../tests/helpers/dashboard-v2-fixture.sql) contiene 16 istruzioni delle migrazioni 0001, 0002 e 0009, compresi i trigger di congelamento e salvataggio. I sette casi di integrazione e i tre di riavvio sono stati ripetuti separatamente caricando tutte le 11 migrazioni in ordine al posto della fixture, con file verificati rispetto agli oggetti Git del commit indicato. Tutti superati. Ripetere il confronto quando cambia lo schema.
+- [Riavvio SQLite](../tests/dashboard-v2-restart.test.ts) — La ricevuta è nella stessa base dell'evento, con riferimenti alla Daily e alla decisione. La prova chiude la connessione, ne apre una nuova da un'immagine serializzata e controlla risposta persa, recupero, conflitti, replay e rollback. Questa simulazione in memoria non verifica durabilità fisica, concorrenza distribuita o D1.
 - La verifica riguarda soltanto la V2 e le build. Nessuna esecuzione di Worker, Wrangler, Miniflare, collector o task in questo passaggio.
 
 ## Prima dell'integrazione reale
 
-1. Provare ancora in isolamento il riavvio tra scrittura e rilettura, con ricevute persistenti e conservazione minima dei comandi in attesa. Garantire atomicità sul datastore di destinazione. La transazione SQLite locale non dimostra tale proprietà su D1.
+1. Definire le transizioni personali che mancano nel contratto. Garantire atomicità sul datastore di destinazione. La transazione SQLite locale non dimostra tale proprietà su D1.
 2. Definire un trasporto privato con identità verificata, permessi distinti, separazione dei canali e protezione degli identificativi. Preservare i vincoli del repository sulla conferma dei comandi operativi e sulla riconciliazione dei dati precedenti.
 3. Collegare prima la lettura, poi “Salva” con riscontro dall'altro canale. Verificare che un errore lasci la decisione recuperabile. Servono un mandato separato e una verifica di costi e quote prima di usare risorse reali.

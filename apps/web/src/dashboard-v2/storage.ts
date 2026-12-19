@@ -41,7 +41,7 @@ const job = z.object({
   history: strings,
   crm,
 });
-const schema = z.object({
+export const demoSchema = z.object({
   registry: z.object({
     jobs: z.array(job).nonempty(),
     receipts: z.array(
@@ -72,9 +72,18 @@ export function fresh(): Demo {
 export function load() {
   try {
     const raw = localStorage.getItem(key);
-    return { data: raw ? schema.parse(JSON.parse(raw)) : fresh(), local: true };
+    return { data: raw ? demoSchema.parse(JSON.parse(raw)) : fresh(), local: true };
   } catch {
     return { data: fresh(), local: false };
+  }
+}
+// The v2 snapshot is no longer authoritative after the first durable import.
+// Only a user-confirmed reset may remove that legacy copy.
+export function clearLegacy() {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* Storage can be blocked independently of IndexedDB. */
   }
 }
 export function save(value: Demo) {

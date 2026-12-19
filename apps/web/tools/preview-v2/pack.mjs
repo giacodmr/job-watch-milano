@@ -5,7 +5,9 @@ import { gzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { unlock } from './unlock.js';
 
-export async function pack() {
+// A private preview update may reuse the original random code via a trusted
+// caller. Never read credentials from the build directory or the browser.
+export async function pack(previousRandomCode) {
   const local = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
   const dir = '.dashboard-build/assets/';
   const files = readdirSync(dir);
@@ -23,7 +25,8 @@ export async function pack() {
   assert(!css.includes('/assets/'));
   const fontLicense = readFileSync('src/dashboard-v2/OFL.txt', 'utf8');
   const bundle = { js, css, fontLicense };
-  const code = randomBytes(18).toString('base64url');
+  const code = previousRandomCode ?? randomBytes(18).toString('base64url');
+  assert(/^[A-Za-z0-9_-]{24}$/.test(code), 'Expected a generated preview code');
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
   const key = await crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt']);
   const iv = randomBytes(12);

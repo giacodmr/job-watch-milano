@@ -4,10 +4,12 @@ import { Mini, AgendaList } from './lists';
 import { coverage, CompanyDrawer, MonitorDrawer } from './Companies';
 import { JobDrawer } from './Offers';
 import { CrmDrawer } from './Crm';
-import { dailyJobs } from './presentation';
+import type { View } from './demo-session';
 import { labels, type Panel, type Screen } from './types';
 
 type Props = Screen & {
+  editions: View['editions'];
+  decisions: number;
   reset: () => void;
   local: boolean;
   preferences: (order: 'date' | 'fit', compact: boolean) => void;
@@ -116,7 +118,7 @@ export function Panels(s: Props) {
         </Drawer>
       );
     case 'daily': {
-      const daily = dailyJobs(jobs, day);
+      const daily = s.editions[day] ?? [];
       return (
         <Drawer
           title="Daily · dicembre 2026"
@@ -268,13 +270,23 @@ export function Panels(s: Props) {
           }
         >
           <h2>Job Watch · Dashboard V2</h2>
+          <div className="between data">
+            Archivio demo<b>{s.local ? 'Su questo dispositivo' : 'Temporaneo'}</b>
+          </div>
+          <div className="between data">
+            Ricevute del simulatore<b>{s.decisions}</b>
+          </div>
+          <p className="hint">
+            Una ricevuta per ogni salvataggio o invio registrato tramite la Daily e le sue opportunità. Le
+            ricevute restano nello storico anche dopo un annullamento.
+          </p>
           <p className="info">
             Posizioni, retribuzioni, nominativi e metriche sono esempi inventati. La data è fissata al 19
             dicembre 2026. Usa soltanto dati di prova.
           </p>
           <p>
             {s.local
-              ? 'Le tue modifiche restano in questo browser.'
+              ? 'Il simulatore salva le modifiche in questo browser e le recupera alla riapertura.'
               : 'Lo spazio locale non è disponibile o contiene dati illeggibili. Le nuove modifiche durano fino alla chiusura o al ricaricamento della pagina.'}{' '}
             La demo non sincronizza le scelte con ChatGPT, altri dispositivi o portali aziendali.
           </p>

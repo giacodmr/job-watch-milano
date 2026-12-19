@@ -27,7 +27,7 @@ describe('Isolamento della dashboard dimostrativa', () => {
     expect(main.some((p) => p.includes('dashboard-v2'))).toBe(false);
     const demo = await inputs('src/dashboard-v2/main.tsx');
     expect(demo.length).toBeGreaterThan(10);
-    expect(demo.every((p) => p.startsWith('src/dashboard-v2/'))).toBe(true);
+    expect(demo.every((p) => p.startsWith('src/dashboard-v2/') || p === 'shared/dashboard-v2.ts')).toBe(true);
   });
   it('conserva stato e ricevute al ricaricamento senza toccare altre chiavi', () => {
     const memory = new Map<string, string>([['existing', 'unchanged']]);

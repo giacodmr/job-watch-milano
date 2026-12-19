@@ -100,8 +100,8 @@ function decide(db: DatabaseSync, channel: Channel, command: Command): Response 
     return failure('inconsistent');
   const receipt: Receipt = { operation, day, id, revision, version: version + 1, action, channel, decision };
   const stored = db
-    .prepare('INSERT INTO temp.dashboard_receipts(operation,channel,command,receipt) VALUES (?,?,?,?)')
-    .run(operation, channel, JSON.stringify(command), JSON.stringify(receipt));
+    .prepare('INSERT INTO main.dashboard_receipts(operation,channel,day,version) VALUES (?,?,?,?)')
+    .run(operation, channel, day, receipt.version);
   if (stored.changes !== 1) return failure('inconsistent');
   return { contract, kind: 'receipt', receipt, replayed: false };
 }
@@ -111,15 +111,32 @@ function dispatch(db: DatabaseSync, channel: Channel, input: Request): Response 
   if (input.kind === 'state') return read(db, input.day, input.id);
 
   // Check replay before current versions, even if the listing has since closed.
-  const prior = db.prepare('SELECT * FROM temp.dashboard_receipts WHERE operation=?').get(input.operation);
+  const prior = db
+    .prepare(
+      `
+      SELECT r.operation, r.channel, r.day, r.version, d.id, d.revision, d.action AS decision,
+        CASE d.action WHEN 'saved' THEN 'save' WHEN 'applied' THEN 'record_application' END AS action
+      FROM main.dashboard_receipts r LEFT JOIN jw_decision d ON d.event=r.operation
+      WHERE r.operation=?`,
+    )
+    .get(input.operation);
   if (!prior) return input.kind === 'receipt' ? failure('not_found') : decide(db, channel, input);
-  if (input.kind === 'receipt' && prior.channel !== channel) return failure('forbidden');
-  // Both commands are serialized after parsing through the same strict request schema.
-  if (input.kind === 'decide' && (prior.channel !== channel || prior.command !== JSON.stringify(input)))
-    return failure('operation_conflict');
-  const parsed = receiptSchema.safeParse(decode(prior.receipt));
-  if (!parsed.success || parsed.data.operation !== input.operation || parsed.data.channel !== channel)
-    return failure('inconsistent');
+  if (prior.channel !== channel)
+    return failure(input.kind === 'receipt' ? 'forbidden' : 'operation_conflict');
+  const parsed = receiptSchema.safeParse(prior);
+  if (!parsed.success) return failure('inconsistent');
+  if (input.kind === 'decide') {
+    // The strict v1 schema has already checked explicit confirmation when required.
+    const { day, id, revision, version, action } = parsed.data;
+    if (
+      input.day !== day ||
+      input.id !== id ||
+      input.revision !== revision ||
+      input.version + 1 !== version ||
+      input.action !== action
+    )
+      return failure('operation_conflict');
+  }
   return { contract, kind: 'receipt', receipt: parsed.data, replayed: true };
 }
 
@@ -129,8 +146,13 @@ export function service(
   access: 'read' | 'write' | 'none' = 'write',
 ): Transport {
   if (db.location() !== null) throw new Error('Synthetic in-memory database required');
-  db.exec(`CREATE TEMP TABLE IF NOT EXISTS dashboard_receipts(
-    operation TEXT PRIMARY KEY NOT NULL, channel TEXT NOT NULL, command TEXT NOT NULL, receipt TEXT NOT NULL
+  // Part of the same SQLite image and transaction as the event. Keep only the
+  // metadata not already present in jw_decision. No second copy of the payload.
+  db.exec(`CREATE TABLE IF NOT EXISTS main.dashboard_receipts(
+    operation TEXT PRIMARY KEY NOT NULL REFERENCES jw_decision(event),
+    channel TEXT NOT NULL CHECK (channel IN ('chat','dashboard')),
+    day TEXT NOT NULL REFERENCES jw_day(day),
+    version INTEGER NOT NULL CHECK (version > 0)
   )`);
   return async (input) => {
     if ((channel !== 'chat' && channel !== 'dashboard') || (access !== 'read' && access !== 'write'))

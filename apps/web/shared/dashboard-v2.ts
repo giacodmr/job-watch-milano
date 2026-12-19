@@ -42,8 +42,9 @@ const stateFields = {
   decision: z.enum(['open', 'saved', 'applied', 'handled']),
   lifecycle: z.enum(['original', 'changed', 'closed']),
 };
-const validVersion = (s: { decision: string; version: number }) =>
-  (s.version === 0) === (s.decision === 'open');
+// An explicit restore in the simulator can reopen an item with history.
+// An untouched item (version zero) must still be open.
+const validVersion = (s: { decision: string; version: number }) => s.version > 0 || s.decision === 'open';
 export const stateSchema = z.strictObject(stateFields).refine(validVersion);
 const note = (size: number) => z.string().trim().min(1).max(size).nullable();
 const assessment = z.strictObject({
