@@ -2,7 +2,19 @@
 
 Aggiornato il 19 dicembre 2026. Punto di ripresa [PR #66](https://github.com/giacodmr/job-watch-milano/pull/66), ramo `codex/jw-d1-backend-20261219`. Base esaminata `f275d41d0f474753e16e09247d303845bed58c20`. Primo commit del backend `92f056db061ff0e00f19eeb3460fc090ce4d06b1`. L'integrazione ATS è in `caa46a60740a44c2e9a54d8ad8d9cc8d2c68d4bc`, HEAD analizzato per l'archivio, con Validate Job Watch superato. Rileggere HEAD e CI della PR prima di modificare il codice. Consultare `AGENTS.md` e `jw_backend/README.md`. Le PR #58 e #59 sono distinte. Non integrarle implicitamente.
 
-## Punto di ripresa attuale · Stabilizzazione offline del 19 dicembre 2026
+## Fase 2 conclusa · 19 dicembre 2026
+
+**Collaudo autonomo superato** su [`58ea34d1a471a296a33fe60241effe4d1d8cc1d4`](https://github.com/giacodmr/job-watch-milano/commit/58ea34d1a471a296a33fe60241effe4d1d8cc1d4), [CI verde](https://github.com/giacodmr/job-watch-milano/actions/runs/50499881934). Una sola Scheduled Task, una sola esecuzione, nessuna modifica al codice o alla coda, nessun intervento del supervisore durante il ciclo. La successiva registrazione di questo esito riguarda solo la documentazione.
+
+- Orari italiani. Programmata alle 15:57:56, partita alle 16:00:56, edizione aperta alle 16:01:38, Daily pronta alle 16:07:38, task terminata alle 16:08:36. Circa 6 minuti e 41 secondi dall'avvio alla disponibilità, 7 minuti e 39 secondi fino al termine.
+- D1 e KV dedicati inizialmente vuoti. 75 istruzioni applicate fino alla 0009. Raccolti 18 annunci reali su cinque fonti. Amazon 4, Qonto 4, Adyen 2, Roland Berger 4, Scalapay 4. Tutti con copertura parziale intenzionale SAMPLE. Quattro esclusioni deterministiche, 14 JD valutate, una seconda lettura, quattro ricevute valide da 5, 5, 4 e 1. Una selezione. Esito applicativo `done`, `accepted=true`, Daily `sealed` e `ready`. Nessun recupero temporizzato necessario.
+- Controlli esterni in sola lettura. Nessuna pendenza, JD mancante, ricevuta incoerente, prenotazione attiva o residuo descrittivo sugli scarti. Una fotografia coerente, 13 DELETE automatiche, un solo oggetto KV corrispondente al documento vivo selezionato. quick_check ok e foreign_key_check vuoto.
+- Contatori del connettore per il ciclo. 270 chiamate dati su 490, 213 query D1, 4.591 righe lette, 705 scritte, 30 GET, 14 PUT, 13 DELETE KV. Sono esclusi preparazione, migrazioni, monitoraggio e rimozione finale. Il registro prudenziale include margini di controllo. Il residuo REST di account resta ignoto. Piano Free confermato in giornata e metriche aggregate verificate. Nessun piano a pagamento attivato.
+- Eliminati entrambi gli ambienti dati temporanei. Verificata uguaglianza degli identificativi dei tre D1 e dell'unico KV originari. Nessuna task ricorrente attivata, nessuna modifica alla produzione. Autorizzazione del collaudo esaurita.
+
+**Ripartire dalla Fase 3** con un perimetro da autorizzare separatamente. Misurare inventari completi su ATS diversi, distinguendo primo caricamento da seconda giornata incrementale. Non ripetere la Fase 2. Restano aperti la verifica di capacità e affidabilità mattutina, l'isolamento effettivo del lettore dai privilegi del connettore e la valutazione indipendente della qualità. La ripresa dopo interruzione è stata provata offline in Fase 1, non sollecitata in questo ciclo cloud.
+
+## Fase 1 · Stabilizzazione offline del 19 dicembre 2026
 
 Base verificata `e622fffa83e7a519186b4ccad7ab0dfa59727380`, CI Validate Job Watch superata. Implementazione `42fbc6a8f549f2a9c065805761ceec622878a777`, continuazione limitata del collaudo e prove aggiuntive `3cf64f9ceedf53241342c2b2bd7c21344d400bcf`. Leggere HEAD e CI della PR #66 prima del collaudo. Fissare lo SHA verificato, compresa la documentazione.
 
