@@ -9,7 +9,7 @@ import requests
 
 import collector
 from enrich_semantic_jds import clean_html
-from . import backend as b
+from . import backend as b, postings
 
 
 class Throttled(Exception):
@@ -32,6 +32,8 @@ def endpoint(route, key, job):
     if not key.startswith(prefix):
         raise FileNotFoundError('inconsistent identity')
     sid = key[len(prefix):]
+    if route.adapter in postings.ADAPTERS:
+        return postings.endpoint(route,job,sid)
     if route.adapter == 'collect_greenhouse':
         token = collector.greenhouse_token(route.mapping)
         if token and token not in ('.','..') and re.fullmatch('[0-9]+', sid):
@@ -98,11 +100,12 @@ def details(run, routes, *, before=None):
         pause = run(b.command(PAUSED, host, route.bucket))
         if pause:
             raise Throttled(pause[0]['until_at'])
+        structured = route.adapter in postings.ADAPTERS
         if before is not None:
             before()
         try:
             with requests.get('https://' + host + path, timeout=10, stream=True,
-                              allow_redirects=False, headers={'Accept':'application/json'}) as response:
+                              allow_redirects=False, headers={'Accept':'text/html' if structured else 'application/json'}) as response:
                 if response.status_code == 429:
                     deadline = collector.throttle_deadline(
                         requests.HTTPError(response=response), collector.utc_now())
@@ -116,6 +119,8 @@ def details(run, routes, *, before=None):
                     raw.extend(block)
                     if len(raw) > 1024 * 1024:
                         raise FileNotFoundError('oversize detail')
+            if structured:
+                return postings.extract(raw,job,sid)
             data = json.loads(raw)
             return extract(route.adapter, data, sid, job)
         except (requests.RequestException, ValueError, TypeError, KeyError, AttributeError,

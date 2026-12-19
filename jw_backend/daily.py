@@ -1,0 +1,39 @@
+"""Private, read-only preview. Never sends, marks delivered or displays a JD."""
+import json
+from urllib.parse import urlsplit
+
+from . import backend as b, service
+
+# Freeze selection, count and application checks in one statement, even for zero jobs.
+PREVIEW = """WITH first_ready AS (
+ SELECT day,partial,selected FROM jw_day WHERE delivery='ready' ORDER BY day LIMIT 1
+)
+SELECT d.day,d.partial,d.selected,j.info,j.assessment,
+ EXISTS(SELECT 1 FROM jw_decision a WHERE a.id=j.id AND a.action!='saved') AS handled,
+ EXISTS(SELECT 1 FROM jw_decision a WHERE a.id=j.id AND a.action='saved') AS saved
+FROM first_ready d LEFT JOIN jw_item j ON j.edition=d.day AND j.state='keep'
+ORDER BY j.assessment->>'$.score' DESC,j.id"""
+
+
+def preview(run):
+    rows = run(b.command(PREVIEW))
+    if not rows:
+        return None
+    edition = rows[0]
+    entries = [r for r in rows if r['info'] is not None]
+    if len(entries) != edition['selected']:
+        raise service.Paused('edition changed, reconcile before delivery')
+    result = dict(day=edition['day'],partial=bool(edition['partial']),new=[],saved=[],handled=0)
+    for row in entries:
+        if row['handled']:
+            result['handled'] += 1
+            continue
+        info, assessment = json.loads(row['info']), json.loads(row['assessment'])
+        link = urlsplit(info['canonical_url'])
+        if link.scheme!='https' or not link.hostname or link.username or link.password or link.fragment:
+            raise service.Paused('invalid application link')
+        fields = {k:info[k] for k in ('company','location','title','canonical_url')}
+        for k in ('score','reason','salary','seniority','screening','growth'):
+            fields[k] = assessment.get(k)
+        result['saved' if row['saved'] else 'new'].append(fields)
+    return result

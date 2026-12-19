@@ -63,6 +63,24 @@ def commit(run, token, answers):
     return receipt[0]['n']
 
 
+def validate(row, text, result):
+    """Use one validation path for callbacks and delayed replies."""
+    if type(result) is not dict:
+        raise ValueError('invalid evaluation')
+    required = {'cv','seniority','salary','career','ambition','screening','growth','evidence'}
+    if not required.issubset(result):
+        raise ValueError('incomplete evaluation')
+    evidence = ' '.join(b.checked(result['evidence'],280).casefold().split())
+    normalized = ' '.join(text.casefold().split())
+    if evidence not in normalized:
+        raise ValueError('unverified evidence')
+    answer = b.assess(row, **result)
+    if any(normalized in ' '.join(v.casefold().split()) for v in result.values()
+           if isinstance(v, str)):
+        raise ValueError('full document in evaluation')
+    return answer
+
+
 def process(run, read_document, evaluate, *, lane='daily', max_batches=10):
     """Pass only normalized business fields to a private, unprivileged semantic evaluator.
     Documents and answers are transient. Quota exhaustion propagates; leases expire in D1.
@@ -91,18 +109,7 @@ def process(run, read_document, evaluate, *, lane='daily', max_batches=10):
             info = json.loads(row['info'])
             data = {k:info[k] for k in ('company','market','title','location')}
             result = evaluate(data, text, row['state']=='review')
-            required = {'cv','seniority','salary','career','ambition','screening','growth','evidence'}
-            if not required.issubset(result):
-                raise ValueError('incomplete evaluation')
-            evidence = ' '.join(b.checked(result['evidence'],280).casefold().split())
-            normalized = ' '.join(text.casefold().split())
-            if evidence not in normalized:
-                raise ValueError('unverified evidence')
-            answer = b.assess(row, **result)
-            if any(normalized in ' '.join(v.casefold().split()) for v in result.values()
-                   if isinstance(v, str)):
-                raise ValueError('full document in evaluation')
-            answers.append(answer)
+            answers.append(validate(row,text,result))
         if answers:
             totals['confirmed'] += commit(run, token, answers)
     totals['health'] = run(b.command(q.HEALTH))

@@ -3,9 +3,10 @@ from dataclasses import asdict, dataclass, fields
 from threading import Lock
 from time import monotonic, sleep
 from uuid import uuid4
+from urllib.parse import urlsplit
 
 import collector
-from . import backend as b, collection, details
+from . import backend as b, collection, details, postings
 from .archive import Archive
 from .service import Paused, Unconfirmed
 
@@ -134,6 +135,10 @@ def reserve(client, store, snapshot, units):
     return Turn(client,store,token,units,start+240,size)
 
 
+METERED = postings.ADAPTERS | {'collect_lever','collect_smartrecruiters',
+                               'collect_greenhouse','collect_workday'}
+
+
 class Turn:
     """A local balance backed by a durable reservation. No serialization or reuse after restart."""
     def __init__(self, client, store, token, units, deadline, size):
@@ -225,22 +230,37 @@ class Turn:
         return Archive(self,self,details.details(self,routes,before=lambda:self.spend(detail=1)))
 
     def fetch(self, mapping):
-        # Only the four reviewed parsers use this exact thread-local HTTP session.
+        # Only reviewed parsers using the thread-local HTTP session.
         # Reserve all configured retries before each send, including each redirect.
-        if collector.choose(mapping).__name__ not in (
-                'collect_lever','collect_smartrecruiters','collect_greenhouse','collect_workday'):
+        adapter = collector.choose(mapping).__name__
+        if adapter not in METERED:
             raise Paused('unmetered adapter')
+        host = urlsplit(mapping['ats'].get('inventory_url') or '').hostname
+        deadline = None
         session = collector.get_session()
         send = session.send
 
-        def guarded(*args, **kwargs):
+        def guarded(request, **kwargs):
+            nonlocal deadline
+            if deadline:
+                raise collector.NotCheckable('inventory paused')
+            if adapter in postings.ADAPTERS:
+                target = urlsplit(request.url)
+                if target.scheme!='https' or target.netloc!=host:
+                    raise collector.NotCheckable('inventory host changed')
             self.spend(inventory=3)
-            return send(*args, **kwargs)
+            response = send(request, **kwargs)
+            if response.status_code == 429:
+                deadline = collector.throttle_deadline(
+                    collector.requests.HTTPError(response=response),collector.utc_now())
+            return response
 
         session.send = guarded
         try:
             result = collector.collect_company(mapping)
             self.spend()  # The legacy collector catches transport exceptions.
+            if deadline:
+                result[0].update(failure_kind='HTTP_429',retry_after_at=deadline)
             return result
         finally:
             session.send = send

@@ -3,7 +3,7 @@ from dataclasses import asdict
 from uuid import uuid4
 
 from jd_retry import MAX_ATTEMPTS
-from . import backend as b, budget, details, queries as q, service
+from . import backend as b, budget, details, queries as q, semantic, service
 
 # Retain the existing attempt ceiling. Only confirmed misses count.
 TAKE = """INSERT INTO jw_recovery(revision,token,due)
@@ -61,7 +61,9 @@ def step(client, store, snapshot, units, day, routes, evaluate):
     removed = documents.sweep()
     retry = retry_one(turn,documents,day) if health[0]['missing'] else 'idle'
     sources = turn.collect(day,routes,workers=1,limit=1)
-    result = service.process(turn,documents.read,evaluate,max_batches=1)
+    # A deferred reader claims work separately. A queued item still blocks SEAL.
+    result = (service.process(turn,documents.read,evaluate,max_batches=1)
+              if evaluate is not None else dict(confirmed=0))
     exhausted = turn(b.command(EXHAUSTED,MAX_ATTEMPTS-1))[0]['n']
     sealed = turn(b.command(q.SEAL,day))
     remaining = turn(b.command(q.HEALTH))
@@ -69,3 +71,26 @@ def step(client, store, snapshot, units, day, routes, evaluate):
     return dict(collected=len(sources),confirmed=result['confirmed'],removed=removed,
                 retry=retry,exhausted=exhausted,sealed=bool(sealed),health=remaining,
                 used=asdict(used))
+
+
+def present(client, store, snapshot, units, *, batch=None, size=5, lane='daily'):
+    """Finish the budget turn before ChatGPT reads. Only the packet goes to the reader."""
+    turn = budget.reserve(client,store,snapshot,units)
+    reader = turn.documents({}).read
+    packet = (semantic.issue(turn,reader,size=size,lane=lane) if batch is None
+              else semantic.resume(turn,reader,batch))
+    used = turn.finish()
+    return packet,asdict(used)
+
+
+def receive(client, store, snapshot, units, raw):
+    """Use a fresh reservation. No collector, delivery or sealing during retries."""
+    turn = budget.reserve(client,store,snapshot,units)
+    try:
+        receipt = semantic.accept(turn,turn.documents({}).read,raw)
+    except ValueError:
+        # Invalid model output must not burn the unused quota for a whole turn.
+        turn.finish()
+        raise
+    health = turn(b.command(q.HEALTH))
+    return dict(**receipt,health=health,used=asdict(turn.finish()))

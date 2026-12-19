@@ -1,4 +1,4 @@
-# Job Watch · Ripresa del backend con controllo delle quote e pilot isolato
+# Job Watch · Ripresa del backend con valutazione differita e anteprima Daily
 
 Aggiornato il 19 dicembre 2026. Punto di ripresa [PR #66](https://github.com/giacodmr/job-watch-milano/pull/66), ramo `codex/jw-d1-backend-20261219`. Base esaminata `f275d41d0f474753e16e09247d303845bed58c20`. Primo commit del backend `92f056db061ff0e00f19eeb3460fc090ce4d06b1`. L'integrazione ATS è in `caa46a60740a44c2e9a54d8ad8d9cc8d2c68d4bc`, HEAD analizzato per l'archivio, con Validate Job Watch superato. Rileggere HEAD e CI della PR prima di modificare il codice. Consultare `AGENTS.md` e `jw_backend/README.md`. Le PR #58 e #59 sono distinte. Non integrarle implicitamente.
 
@@ -30,10 +30,17 @@ Aggiornato il 19 dicembre 2026. Punto di ripresa [PR #66](https://github.com/gia
 - Dopo il collaudo remoto aggiunti il rilascio del residuo e la 0006 per i recuperi. `python tools/offline_unittest.py jw_backend.test_backend jw_backend.test_collection jw_backend.test_archive jw_backend.test_budget -q` ha superato 68 test. Miniflare locale con 46 statement applicati due volte, 24 annunci, doppia raccolta, pulizia e prova di due cicli del pilot con JD mancante poi ripristinata. Solo valutazioni simulate.
 - Il pilot riceve per parametro un valutatore senza privilegi. Si ferma prima della consegna. L'esaurimento dei recuperi non attiva da solo UNAVAILABLE. La sospensione del turno lascia in scadenza eventuali prese di lavoro. Nessuna risorsa persistente del nuovo backend è attiva.
 
-## Prossimo lavoro consigliato
+## Valutazione differita e anteprima del 19 dicembre
 
-Prima di una schedulazione continua, collegare una fonte di misure account aggiornate, prevedere il recupero dei turni interrotti su fonti con molte pagine e verificare la copertura degli ATS prioritari. Confrontare lo stesso campione con i valutatori consentiti a costo zero, misurando opportunità perse, citazioni, requisiti, durata e consumi. Validare il canale di consegna prima dell'invio. Tenere separati i dati operativi e i test. Non attivare il pilot su tutte le fonti. Le 92 sonde non sono estrattori.
+- Base verificata `80fdd4873ec7f9a67b2d7dca7bf180f033ac7fb1` con Validate Job Watch superato. Modifiche solo in jw_backend. La 0007 vincola il lotto alle revisioni attive e alla ricevuta. Il lettore riceve dati di lavoro e testo, senza autorizzazioni, URL di candidatura o giudizi precedenti. Vedere [README.md](README.md) e [EVALUATOR.md](EVALUATOR.md).
+- `python tools/offline_unittest.py discover -s jw_backend -t . -q` ha superato 87 test. Miniflare locale con D1 e KV effimeri, 50 statement applicati due volte, raccolta simulata di 24 annunci, due lotti da 20 e 4, due ricevute anche dopo replica, 24 elementi in anteprima. Chiamate API per presentazione, conferma e replica rispettivamente 42/45/2 e 10/13/2. Migrazioni 0006 e 0007 provate solo localmente.
+- `python -B -u -m jw_backend.challenge` con un lettore ChatGPT interattivo su otto esempi inventati. Una seconda lettura, tre selezioni, cinque scarti, due ricevute, nessun mancante o pendente, chiusura verificata. È una prova del protocollo, senza valore statistico. Il consenso dell'utente per una singola prova notturna sintetica separata non si estende ad altre pianificazioni. Controllarne l'esito in ChatGPT prima di ripetere il collaudo.
+- Sulle quattro mappe le nuove rotte di dettaglio portano da 56 a 89 le aziende teoricamente ammissibili. Si aggiungono 31 SuccessFactors, Amazon e Prima. Restano 26 aziende con altri adattatori e 92 sonde. Nessuna richiesta a siti reali e nessuna garanzia che pubblichino dati strutturati compatibili.
 
 ## Ripartenza in una nuova chat
 
-Riprendere dal ramo della PR #66 e verificare stato Git e controlli. Tenere separati i dati operativi e i test. Partire dai limiti del pilot e dalle misure account, senza ripetere l'archivio o la prenotazione delle quote. Evitare di ripetere i collaudi conclusi salvo regressioni. Nessuna nuova risorsa remota o esecuzione live è autorizzata da questo documento.
+Rileggere AGENTS.md, questo documento e README dal ramo della PR #66. Verificare HEAD, CI ed esito del collaudo notturno. Non ripetere l'archivio, i test remoti conclusi o la prenotazione delle quote. Nessuna autorizzazione per ulteriori task, risorse, consegne o accessi live deriva da questo documento.
+
+1. Individuare eventuali blocchi del collaudo e verificare la fattibilità del canale autenticato fra task e runner privato a costo zero, senza permessi SQL per il lettore. Verificare misure account aggiornate e avanzamento per pagina per le fonti grandi.
+2. Con mandato specifico, confrontare in parallelo al flusso attuale 10–20 posizioni delle fonti prioritarie, includendo Amazon, Prima e aziende Workday. Misurare recuperi, copertura, falsi scarti, citazioni, durata e consumi. Rispettare i criteri Amazon e distinguere esperienza obbligatoria e preferenziale.
+3. Verificare la consegna unica e il recupero degli invii incerti. Provare più mattine in parallelo con anteprima privata prima di proporre il passaggio. Nessun cambio automatico della produzione.
