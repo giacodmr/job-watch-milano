@@ -191,6 +191,19 @@ def acceptance(host, day, routes):
     return result
 
 
+def timed_trial(host, config, routes):
+    """One optional automatic continuation, inside the original session and quota caps."""
+    result = acceptance(host,config['day'],routes)
+    due = result.get('next_attempt')
+    if (result.get('state') in ('backoff','missing_jd') and type(due) is int
+            and time.time()<due<=config['observed']+1500):
+        if exchange('wait',due) is not True or time.time()<due:
+            raise service.Unconfirmed('timer not confirmed')
+        result = acceptance(host,config['day'],routes)
+        result['continued'] = True
+    return result
+
+
 def main():
     config = exchange('init',None)
     if config['trial']!='temporary-free' or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',config['day']):
@@ -208,7 +221,7 @@ def main():
                          dict.fromkeys(('tick','next','answer','preview','maintain'),LIMIT))
     routes = runner.shortlist(companies=SOURCES)
     if config.get('operation')=='acceptance':
-        result = acceptance(host,config['day'],routes)
+        result = timed_trial(host,config,routes)
     elif config.get('operation')=='recover_amazon':
         turn = host.turn('tick')
         outcomes = pages.recover_amazon(turn,config['day'],routes)

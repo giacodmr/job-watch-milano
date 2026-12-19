@@ -252,3 +252,23 @@ class Editions(unittest.TestCase):
         self.assertEqual(result['state'],'partial')
         self.assertEqual(result['observed'],20)
         self.assertEqual(result['sources'][0]['code'],'INVENTORY_DRIFT')
+
+    def test_trial_wait_is_bounded_by_original_preflight(self):
+        from . import scheduled
+        config = dict(day=DAY,observed=1000)
+        waiting = dict(state='backoff',next_attempt=1900,accepted=False)
+        with patch.object(scheduled,'acceptance',side_effect=[
+                waiting,dict(accepted=True),dict(waiting,next_attempt=3000)]), \
+                patch.object(scheduled.time,'time',side_effect=[1000,1901,1000]), \
+                patch.object(scheduled,'exchange',return_value=True) as wait:
+            self.assertTrue(scheduled.timed_trial(None,config,{})['continued'])
+            self.assertFalse(scheduled.timed_trial(None,config,{})['accepted'])
+            wait.assert_called_once_with('wait',1900)
+
+    def test_lost_document_in_active_batch_returns_to_recovery(self):
+        self.cycle([posting()],read=lambda *_:'NEXT')
+        self.store.data.clear()
+        self.db.execute('UPDATE jw_document SET created=0')
+        ready = self.cycle([])
+        self.assertEqual((ready['state'],ready['evaluations'],ready['receipts']),('complete',1,1))
+        self.assertEqual(self.http.call_count,1)

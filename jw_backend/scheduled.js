@@ -109,6 +109,16 @@
   }
   for(;;) {
     const [op,data]=frame;
+    if(op==='wait') {
+      const ms=data*1000-Date.now();
+      if(config.operation!=='acceptance' || state.waited || !Number.isSafeInteger(data) ||
+         data>config.observed+1500 || ms>1500000) throw Error('trial timer refused');
+      state.waited=true;
+      store(slot,state);
+      await new Promise(resolve=>setTimeout(resolve,Math.max(0,ms)+1000));
+      frame=await send(true);
+      continue;
+    }
     if(op==='read') {
       state.batch=data.batch;
       store(slot,state);
