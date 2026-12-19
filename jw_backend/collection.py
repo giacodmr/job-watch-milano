@@ -13,6 +13,8 @@ import collector
 from location_policy import geographies
 
 from . import backend as b
+from .archive import Archive
+from .details import Throttled
 from .service import Unconfirmed
 
 START = 'INSERT INTO jw_collection(day,due,routes) VALUES(?,cast(? AS INTEGER),?)'
@@ -152,8 +154,10 @@ def normalize(route, jobs):
     return found, errors
 
 
-def ingest(run, lease, found, document):
-    """Look up existing heads in pages. Skip unchanged revisions before asking for a JD."""
+def ingest(run, lease, found, document, *, paused=False):
+    """Keep legacy metadata callbacks intact. Private archives also check text changes."""
+    archive = isinstance(document, Archive)
+    throttle = 0
     errors = 0
     keys = list(found)
     for offset in range(0, len(keys), 20):
@@ -163,8 +167,9 @@ def ingest(run, lease, found, document):
         for key in page:
             job, market = found[key]
             old = heads.get(key, {})
-            same = old.get('fp') == job['fingerprint']
-            if same and old['state'] not in ('missing','unavailable'):
+            previous = old.get('fp') or ''
+            same = previous.partition(':')[0] == job['fingerprint']
+            if same and not archive and old['state'] not in ('missing','unavailable'):
                 continue
             try:
                 request = b.observation(lease['day'], key, job, expected=old.get('version'),
@@ -172,23 +177,39 @@ def ingest(run, lease, found, document):
             except ValueError:
                 errors += 1
                 continue
-            if request['params'][6] != 'reject':
+            if request['params'][6] == 'reject':
+                if previous == job['fingerprint']:
+                    continue
+            else:
+                revision = request['params'][3]
+                handle = None
                 try:
-                    handle = document(key, job, request['params'][3])
+                    if not archive:
+                        handle = document(key, job, revision)
+                    elif not paused and not throttle:
+                        fp, revision, handle = document.prepare(key, job, revision, old)
+                        if handle is None:  # Both metadata and text match.
+                            continue
+                        job = dict(job, fingerprint=fp)
+                except Throttled as exc:
+                    hold = run(b.command(HOLD, lease['token'], exc.deadline))
+                    if not hold:
+                        raise Unconfirmed('lost lease during detail backoff') from None
+                    throttle = hold[0]['cooldown']
                 except FileNotFoundError:
-                    handle = None
+                    pass
                 if handle is not None:
                     request = b.observation(lease['day'], key, job, expected=old.get('version'),
-                                            market=market, document=handle,
-                                            revision=request['params'][3])
+                                            market=market, document=handle, revision=revision)
                 elif same:
-                    if old['state'] == 'unavailable':
+                    # An inconclusive refetch must not erase a valid copy or reopen a drop.
+                    if old['state'] == 'unavailable' or (archive and old['state'] != 'missing'):
                         errors += 1
                     continue
             changes.append(request['params'])
         if changes:
             run(b.command(WRITE, lease['token'], b.encode(changes)))
-    return errors
+    return errors, throttle
 
 
 def retry_deadline(value):
@@ -232,7 +253,9 @@ def accept(run, lease, route, pair, document):
             raise Unconfirmed('lost source lease before recording Retry-After')
         deadline = hold[0]['cooldown']
     found, errors = normalize(route, jobs)
-    errors += ingest(run, lease, found, document)
+    bad, throttle = ingest(run, lease, found, document, paused=bool(deadline))
+    errors += bad
+    deadline = max(throttle, deadline)
     code = result.get('failure_kind')
     if deadline or code == 'HTTP_429':
         code = 'HTTP_429'

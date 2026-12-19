@@ -40,7 +40,7 @@ Prova autorizzata su D1 Free temporaneo, tramite connettore Cloudflare con le is
 
 Questa prova verifica il protocollo SQL. Il trasporto HTTP Python è stato verificato con mock. Le valutazioni sintetiche non misurano il modello. Nessun confronto su dati personali. Il test GPT precedente su 100 annunci usava uno schema differente.
 
-La conservazione delle JD integrali richiede ancora un archivio privato autorizzato fuori da D1 e Git. Serve collegare salvataggio, eliminazione degli oggetti e riconciliazione dei riferimenti a quel servizio prima della produzione. Le cancellazioni in tabella non equivalgono a cancellazioni immediate dei backup del provider. Non sono attivi provider AI, collector, pianificazione, consegna reale o gestione coordinata delle quote di account. I limiti dei lotti non sostituiscono il controllo aggregato di letture, scritture e spazio prima di attivare il flusso.
+Il primo collaudo non comprendeva l'archivio privato. La successiva integrazione isolata è descritta sotto. Le cancellazioni in tabella non equivalgono a cancellazioni immediate dei backup del provider. Non sono attivi provider AI, collector, pianificazione, consegna reale o gestione coordinata delle quote di account. I limiti dei lotti non sostituiscono il controllo aggregato di letture, scritture e spazio prima di attivare il flusso.
 
 ## Integrazione dei collector
 
@@ -49,9 +49,49 @@ Il nuovo punto di ingresso Python è `jw_backend.collection`. Il percorso esiste
 1. Chiamare `routes = collection.registry()` nella stessa copia del repository usata da `collector`. Valida aziende, esclusioni, batch e mapping completi. Risolve il parser tramite `collector.choose`. La priorità mancante viene ordinata dopo A/B/C, mantenendo separati gli estrattori dalle sonde di raggiungibilità.
 2. Una sola volta per edizione eseguire `run(collection.start(day, routes))`. La lista delle aziende, le rispettive impronte di configurazione e gli stati iniziali vengono registrati insieme. Una modifica di rotta durante il giro produce integrity. Non ripianificare la stessa data dopo un esito incerto. Leggere SUMMARY.
 3. Per un turno autorizzato usare `collection.collect(run, day, routes, document, workers=4, limit=20)`. Senza un parametro fetch questa chiamata esegue richieste HTTP reali. Il parametro run riceve una richiesta D1 e restituisce le righe. Le richieste ai siti avvengono in parallelo e il thread principale serializza l'accesso al database. Il limite di 20 aziende per turno è distinto dai 20 annunci per blocco SQL e dalle 20 valutazioni per lotto semantico. Un turno che non prende aziende può essere in attesa di retry.
-4. Il callback privato `document(job_key, job, revision)` restituisce un riferimento opaco per la revisione indicata, oppure None se la JD manca. Nessuna JD integrale in D1, log o repository. Un callback che archivia oggetti deve prevedere la riconciliazione se una scrittura successiva fallisce. Le revisioni filtrate o già presenti non richiedono un documento nuovo. Le impronte attuali sono basate sui metadati. Una modifica al solo testo non è rilevabile con questa integrazione.
+4. Il callback privato `document(job_key, job, revision)` restituisce un riferimento opaco per la revisione indicata, oppure None se la JD manca. Nessuna JD integrale in D1, log o repository. Un callback che archivia oggetti deve prevedere la riconciliazione se una scrittura successiva fallisce. Il callback storico rileva soltanto variazioni dei metadati. Per rilevare anche le modifiche testuali passare un oggetto `Archive` come descritto sotto.
 5. Leggere `run(backend.command(collection.SUMMARY, day))` e `run(backend.command(queries.HEALTH))`. Pianificare un altro turno dopo retry_at o alla scadenza della prenotazione. Riprovare solo le fonti ammissibili. Una fonte in integrity richiede diagnosi. Non forzare l'invio. I tempi sono espressi in secondi Unix.
 
 Le chiavi e le impronte provengono da `collector.key` e `collector.metadata_fingerprint`. Nessun utilizzo di `collect_batch`, `reconcile_company` o delle proiezioni che possono scrivere sul checkout. Le pagine sovrapposte sono deduplicate. Un record malformato non annulla le osservazioni valide. Un'assenza non chiude una posizione. Il recupero automatico copre gli errori transitori su una rotta già mappata. Non abilita fonti alternative non verificate.
 
 I limiti iniziali sono quattro thread, al massimo sei, e tre tentativi per errori transitori registrati. Attese minime di 15 e 30 minuti prima dei due recuperi. Il termine Retry-After prevale quando è più lungo. Il blocco per 429 viene scritto prima della risoluzione dei documenti. Le prenotazioni scadute sono recuperabili e le risposte vecchie vengono rifiutate. L'esclusione simultanea riguarda l'host configurato, non ogni possibile dominio contattato dal parser. La prenotazione dura il timeout del collector più 300 secondi. I turni non avviano timer o processi esterni.
+
+## Archivio privato delle job description
+
+Base verificata `caa46a60740a44c2e9a54d8ad8d9cc8d2c68d4bc`, PR #66. L'integrazione è facoltativa e non avvia alcun servizio. Per ripetere i test sintetici dalla radice eseguire `python tools/offline_unittest.py jw_backend.test_backend jw_backend.test_collection jw_backend.test_archive -q`. Risultati e prova locale separata in [HANDOFF.md](HANDOFF.md).
+
+### Scelta e costo
+
+- D1 gestisce riferimenti, versioni, stato e scadenze. Il testo completo resta fuori da D1, Git, artifact e log. I pacchetti temporanei di Actions scadono e non assicurano la conservazione per candidatura. Un disco locale renderebbe il recupero dipendente dal computer.
+- [R2](https://developers.cloudflare.com/r2/get-started/) richiede una sottoscrizione con checkout e prevede fatturazione oltre le soglie. Il progetto esclude questa opzione.
+- [Workers KV Free](https://developers.cloudflare.com/kv/platform/pricing/) è incluso in Workers Free. Per account prevede 1 GB, 100.000 letture, 1.000 scritture e 1.000 cancellazioni giornaliere. Le operazioni eccedenti falliscono sul piano Free. Il ripristino delle quote giornaliere avviene a mezzanotte UTC. Restano anche i [limiti REST](https://developers.cloudflare.com/kv/platform/limits/). Usare solo il piano Free verificato senza carta, stop a qualunque richiesta di checkout. Nessun aggiornamento automatico del piano.
+- Prima del pilot verificare margine, traffico degli altri servizi, limiti REST e spazio disponibile. Ogni nuovo testo richiede una PUT e una prenotazione D1. Una rilettura ATS invariata evita la PUT ma consuma comunque richieste. Ogni lettura privata verifica la disponibilità in D1. Il percorso REST seriale può esaurire il tempo della prenotazione sulle fonti grandi. Il limite di 20 per pagina non è un budget di account.
+
+### Collegamento lato server
+
+Prerequisiti di una futura esecuzione autorizzata sono D1 dedicato con tutte le migrazioni e un namespace KV dedicato senza lettori pubblici o altri scrittori. L'esempio mostra la composizione del codice, senza automazione, configurazione persistente o creazione di risorse. Le chiamate di raccolta e recupero possono contattare i siti ATS.
+
+```python
+from jw_backend import archive, collection, details, service
+
+# run è il trasporto D1 fidato, routes è il perimetro di prova selezionato.
+store = archive.KV(account, namespace, kv_token)
+documents = archive.Archive(run, store, details.details(run, routes))
+# Dopo collection.start, una sola volta per edizione
+results = collection.collect(run, day, routes, documents, workers=1, limit=1)
+totals = service.process(run, documents.read, evaluate, max_batches=1)
+```
+
+Tenere i token separati nei segreti del runner. Il token KV richiede i permessi di archiviazione per le operazioni usate. I riferimenti non concedono accesso. Il namespace dedicato separa i dati logicamente e non limita da solo i privilegi di un token di account. Nessuna credenziale, risposta HTTP grezza o testo nei log. Proteggere anche il runner e le sue funzioni di valutazione. Non ci sono un endpoint web o cifratura aggiuntiva lato applicazione.
+
+`details.details` riutilizza le rotte e la pulizia HTML del progetto. Legge Workday, Greenhouse, Lever e SmartRecruiters solo da endpoint ricostruiti dalla mappatura, con controllo di identità, senza redirect. Un 429 congela il dettaglio per host e il collector applica la sospensione della fonte. Risposte non verificabili, testi inferiori a 120 caratteri normalizzati o rotte non supportate restano senza JD. Le altre famiglie richiedono un lettore verificato. Il contratto alternativo è `load(job_key, job) -> str` o FileNotFoundError per un dettaglio assente. Gli errori di quota o di trasporto dell'archivio devono propagarsi. Non passare payload ATS interi.
+
+### Revisioni e conservazione
+
+1. Un filtro deterministico evita il download. Per gli altri annunci il collector rilegge il dettaglio anche se i metadati sono uguali. Il fingerprint di archivio unisce l'impronta originale dei metadati e SHA-256 del testo UTF-8 normalizzato negli spazi, massimo 128 KiB. Un cambiamento del solo testo genera una nuova revisione. Se manca il nuovo dettaglio a metadati fermi, la copia precedente rimane intatta e la verifica incompleta viene segnalata.
+2. Una prenotazione D1 precede la PUT con chiave univoca. Un trigger collega il documento nello stesso statement dell'osservazione, verificando revisione, impronta e prenotazione. Il lettore risolve solo riferimenti attivi e verifica i byte. Un'assenza nei primi 180 secondi è incerta per la [consistenza eventuale](https://developers.cloudflare.com/kv/concepts/how-kv-works/) di KV. È una soglia di gestione, senza garanzia sui tempi del provider. In caso di incertezza lasciare scadere la presa e riconciliare.
+3. Per gli scarti non salvati restano id, fingerprint e data. Una chiusura confermata lascia solo l'id nella tabella corrente. Sostituzione, scarto e chiusura rendono il vecchio oggetto eliminabile solo se nessuna copia personale lo usa. Le copie personali mantengono il riferimento immutabile senza una seconda PUT. Non esiste un TTL sui salvataggi.
+4. Dopo ogni turno usare `documents.sweep(limit=20)` fino a esaurimento del budget o delle righe pronte. Le prenotazioni mai pubblicate scadono dopo un'ora. Prima della DELETE, D1 ricontrolla i riferimenti e impedisce nuovi collegamenti. Se manca la conferma, il lavoro torna disponibile dopo cinque minuti. L'eliminazione fisica richiede l'esecuzione di questi turni, con possibile ulteriore ritardo delle cache. Il registro copre le scritture del protocollo, non oggetti inseriti manualmente o un ripristino indipendente del DB.
+5. Per mancanti usare `documents.recover(lane='daily', after='')` anche dopo la fine della fonte. Continuare con l'ultimo id restituito, massimo 20 per pagina. Un 429 interrompe il turno e conserva il blocco. Riprendere dopo la scadenza. La scelta di UNAVAILABLE rimane esplicita. Per controllo periodico `documents.audit(after='')` verifica fino a 20 oggetti vivi, anche personali, senza consultare gli ATS. Passare il cursore restituito fino alla pagina vuota. Per ogni anomalia usare `documents.repair(id, revision)`. Una copia storica richiede la stessa impronta. Se la fonte ha cambiato testo, conservare l'anomalia e trattare il nuovo testo come nuova osservazione. Il recupero non può ricostruire una JD definitivamente sparita senza copia valida.
+
+L'orchestratore dovrà ancora pianificare controlli, recuperi e pulizia. Nessun dato produttivo è stato migrato, nessun accesso remoto è necessario per i test e non ci sono modifiche al flusso attuale.

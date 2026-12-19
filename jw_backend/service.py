@@ -86,9 +86,14 @@ def process(run, read_document, evaluate, *, lane='daily', max_batches=10):
             if not required.issubset(result):
                 raise ValueError('incomplete evaluation')
             evidence = ' '.join(b.checked(result['evidence'],280).casefold().split())
-            if evidence not in ' '.join(text.casefold().split()):
+            normalized = ' '.join(text.casefold().split())
+            if evidence not in normalized:
                 raise ValueError('unverified evidence')
-            answers.append(b.assess(row, **result))
+            answer = b.assess(row, **result)
+            if any(normalized in ' '.join(v.casefold().split()) for v in result.values()
+                   if isinstance(v, str)):
+                raise ValueError('full document in evaluation')
+            answers.append(answer)
         if answers:
             totals['confirmed'] += commit(run, token, answers)
     totals['health'] = run(b.command(q.HEALTH))
