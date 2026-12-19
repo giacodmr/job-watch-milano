@@ -15,7 +15,7 @@ from location_policy import geographies
 from . import backend as b
 from .archive import Archive
 from .details import Throttled
-from .service import Unconfirmed
+from .service import Paused, Unconfirmed
 
 START = 'INSERT INTO jw_collection(day,due,routes) VALUES(?,cast(? AS INTEGER),?)'
 TAKE = """UPDATE jw_fetch SET token=?2, expires=unixepoch()+?3, attempts=attempts+1
@@ -297,6 +297,8 @@ def collect(run, day, routes, document, *, workers=4, limit=20, fetch=collector.
                 lease, route = pending.pop(future)
                 try:
                     pair = future.result()
+                except Paused:
+                    raise
                 except Exception:
                     completed.append(finish(run, lease, 'integrity', 'ADAPTER_EXCEPTION'))
                     continue

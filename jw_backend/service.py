@@ -7,6 +7,10 @@ from uuid import uuid4
 from . import backend as b, queries as q
 
 
+class Paused(RuntimeError):
+    """Stop the turn. Never report success, bypass the gate or immediately retry."""
+
+
 class Unconfirmed(RuntimeError):
     """Stop, reconcile by token, never blindly retry."""
 
@@ -22,6 +26,10 @@ class D1:
         self._token = b.checked(token)
 
     def __call__(self, request):
+        return self.measured(request)[0]
+
+    def measured(self, request):
+        """Keep provider row metrics for the shared budget, separate from domain rows."""
         conn = HTTPSConnection('api.cloudflare.com', timeout=30)
         try:
             conn.request('POST', self.path, b.encode(request).encode(), {
@@ -34,7 +42,8 @@ class D1:
             data = json.loads(response.read())
             if not data['success'] or len(data['result']) != 1 or not data['result'][0]['success']:
                 raise Unconfirmed('D1 did not confirm the command')
-            return data['result'][0]['results']
+            result = data['result'][0]
+            return result['results'], result.get('meta')
         except (OSError, HTTPException, ValueError, KeyError, TypeError):
             raise Unconfirmed('D1 response unavailable') from None
         finally:

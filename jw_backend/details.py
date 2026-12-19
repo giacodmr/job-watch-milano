@@ -88,7 +88,7 @@ def extract(adapter, data, sid, job):
     return text
 
 
-def details(run, routes):
+def details(run, routes, *, before=None):
     """Build a private loader. Only invoking it makes a bounded request, without redirects."""
     def load(key, job):
         route = routes.get(job['company'])
@@ -98,6 +98,8 @@ def details(run, routes):
         pause = run(b.command(PAUSED, host, route.bucket))
         if pause:
             raise Throttled(pause[0]['until_at'])
+        if before is not None:
+            before()
         try:
             with requests.get('https://' + host + path, timeout=10, stream=True,
                               allow_redirects=False, headers={'Accept':'application/json'}) as response:

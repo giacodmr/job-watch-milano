@@ -95,3 +95,61 @@ Tenere i token separati nei segreti del runner. Il token KV richiede i permessi 
 5. Per mancanti usare `documents.recover(lane='daily', after='')` anche dopo la fine della fonte. Continuare con l'ultimo id restituito, massimo 20 per pagina. Un 429 interrompe il turno e conserva il blocco. Riprendere dopo la scadenza. La scelta di UNAVAILABLE rimane esplicita. Per controllo periodico `documents.audit(after='')` verifica fino a 20 oggetti vivi, anche personali, senza consultare gli ATS. Passare il cursore restituito fino alla pagina vuota. Per ogni anomalia usare `documents.repair(id, revision)`. Una copia storica richiede la stessa impronta. Se la fonte ha cambiato testo, conservare l'anomalia e trattare il nuovo testo come nuova osservazione. Il recupero non può ricostruire una JD definitivamente sparita senza copia valida.
 
 L'orchestratore dovrà ancora pianificare controlli, recuperi e pulizia. Nessun dato produttivo è stato migrato, nessun accesso remoto è necessario per i test e non ci sono modifiche al flusso attuale.
+
+## Controllo delle quote e ciclo di prova
+
+Base verificata `cf1ffce7cfaa130a6936ff311ead1c90c9cde2b9`. Le migrazioni additive 0005 e 0006 introducono il registro delle prenotazioni e le prese di recupero. Test dalla radice con `python tools/offline_unittest.py jw_backend.test_backend jw_backend.test_collection jw_backend.test_archive jw_backend.test_budget -q`.
+
+### Margine per un turno
+
+Il nuovo punto di ingresso `pilot.step` richiede un client D1 con `measured(request)`, lo store KV, uno snapshot fidato del piano Free e un preventivo del turno. I trasporti diretti precedenti restano utilizzabili separatamente per test. Tutti i runner che condividono il margine devono prenotare sul medesimo D1. Non è un sistema di misurazione degli altri progetti dell'account.
+
+| Unità | Soglia Free | Tetto scelto per Job Watch |
+| --- | ---: | ---: |
+| Righe D1 lette e scritte al giorno | 5.000.000 / 100.000 | 4.000.000 / 80.000 |
+| Letture, scritture, cancellazioni KV al giorno | 100.000 / 1.000 / 1.000 | 80.000 / 800 / 800 |
+| Spazio KV totale | 1 GB | crescita giornaliera massima 800 MB entro il residuo |
+| Spazio D1 | 500 MB per DB, 5 GB per account | crescita giornaliera massima 400 MB entro entrambi i residui |
+| Chiamate API Cloudflare | 1.200 in cinque minuti | 900 nella finestra mobile |
+| Richieste ATS al giorno | variabile per provider | 5.000 tentativi di inventario e 2.000 dettagli |
+
+Fonti consultate il 19 dicembre 2026 per [D1](https://developers.cloudflare.com/d1/platform/pricing/), [limiti D1](https://developers.cloudflare.com/d1/platform/limits/), [KV](https://developers.cloudflare.com/kv/platform/pricing/) e [API](https://developers.cloudflare.com/fundamentals/api/reference/limits/). Le soglie ATS sono ipotesi per il pilot. Rispettare sempre anche i limiti specifici della fonte.
+
+1. Fornire `Snapshot(plan, observed, outside, database_bytes, account_bytes, kv_bytes)`. Piano verificato `workers_free`, tempo Unix UTC, consumo e margine degli altri carichi espressi in `Units`, spazio misurato in byte. Il totale D1 dell'account include il DB corrente. Per lo spazio, indicare in outside solo la crescita esterna ancora prevista. Per REST includere anche dashboard e servizi esterni. Mai sostituire valori sconosciuti con zero. Il codice non interroga il piano e non attiva servizi. Snapshot più vecchi di cinque minuti, futuri, di una data UTC diversa o di un altro piano bloccano la presa.
+2. D1 ammette atomicamente un turno da 240 secondi. Massimo quattro attivi e massimo 25 chiamate Cloudflare al secondo per turno sul percorso ordinario. La somma considera il minore dei limiti ammessi nella finestra. Per REST conta ogni prenotazione fino a cinque minuti dopo l'ultima possibile richiesta. Stop negli ultimi 270 secondi della giornata UTC. Rinviare dopo un rifiuto, senza cicli di polling. Anche i tentativi negati costano una richiesta e letture del registro, da assorbire nel margine amministrativo.
+3. Il registro riserva per turno anche due chiamate di controllo, 2.048 letture, 16 scritture e 16 KiB per il registro. La spesa KV e REST è addebitata prima della richiesta. L'inventario considera fino a tre tentativi per invio e redirect del trasporto esistente. I lettori di dettaglio non seguono redirect. Le dimensioni KV includono chiave e valore e non sono accreditate alla cancellazione.
+4. D1 comunica righe e dimensione solo dopo lo statement. Un singolo comando può superare la stima. Il controllo rileva lo sforamento, sospende il turno e tenta di bloccare nuove prenotazioni nel registro. Rivedere i costi prima di riprendere. I turni già ammessi mantengono le proprie prenotazioni. Un incidente di trasporto lascia il margine prenotato. Il vincolo economico dipende dal piano effettivamente Free. Nessun aggiornamento automatico.
+5. Concludere un turno riuscito una sola volta con `turn.finish()` dopo il rientro di tutti i thread. Il residuo torna disponibile e la spesa resta registrata. Non riaprire un turno scaduto, trasferirlo ad altri processi o rimborsare localmente un esito incerto. Il comando `budget.PURGE` permette di rimuovere i soli contatori più vecchi di due giorni UTC. Va eseguito in un turno di manutenzione autorizzato.
+
+### Invocazione isolata
+
+```python
+from jw_backend import budget, collection, pilot
+
+# Parametri forniti dal runner fidato, nessun provisioning.
+# Una sola volta per una nuova edizione autorizzata.
+turn = budget.reserve(client, store, snapshot, planning_units)
+turn(collection.start(day, routes))
+turn.finish()
+
+# Ogni invocazione riceve una misura aggiornata e limiti adatti al lavoro.
+outcome = pilot.step(client, store, snapshot, work_units, day, routes, evaluate)
+```
+
+Per ogni turno prevedere righe D1, crescita, chiamate REST e tutte le operazioni attese, incluse pulizia, valutazione ed eventuale seconda lettura. Non avviare il piano se manca la capacità per una fonte. Il pilot ammette gli adattatori Workday, Greenhouse, Lever e SmartRecruiters. Esegue al massimo 20 cancellazioni, un recupero, una fonte e un lotto di 20 valutazioni. L'ordine di recupero precede la raccolta per evitare una seconda richiesta immediata nello stesso turno. L'input del valutatore è lo stesso di `service.process`. I testi restano nel processore privato.
+
+Una presa di recupero scade dopo cinque minuti. Per i mancanti di fonti concluse il primo recupero è possibile nel turno successivo. Dopo un mancato recupero attendere 15 minuti e poi 30 minuti. Il limite totale riprende `jd_retry.MAX_ATTEMPTS` di quattro tentativi, compreso quello iniziale. Il pilot usa intervalli più brevi rispetto al percorso operativo. Un 429 conserva la propria scadenza e non incrementa gli insuccessi. I casi esauriti restano visibili nel contatore `exhausted`, richiedono una decisione esplicita con `queries.UNAVAILABLE` sulla revisione corrente e impediscono la chiusura finché irrisolti. La Daily può essere preparata solo dopo le 09 italiane e con la coda sbloccata. Non è prevista consegna esterna da questo modulo.
+
+### Costi misurati e limiti del pilot
+
+Miniflare 4.20260730.0, due giri sulla stessa fonte Workday simulata, 24 testi nuovi poi invariati. Valori incrementali per fase, escluse le operazioni amministrative di prenotazione e rilascio. Il conteggio API rappresenta le richieste che effettuerebbe il trasporto REST per le operazioni simulate localmente.
+
+| Fase | Righe D1 lette | Righe D1 scritte | API D1 + KV | GET / PUT / DELETE KV |
+| --- | ---: | ---: | ---: | ---: |
+| Piano e raccolta iniziale | 339 | 231 | 79 | 0 / 24 / 0 |
+| Valutazione simulata | 808 | 124 | 56 | 24 / 0 / 0 |
+| Salvataggio, chiusura edizione e nuova raccolta | 298 | 70 | 32 | 0 / 0 / 0 |
+| Chiusura annunci, pulizia e controllo copia | 931 | 187 | 75 | 1 / 0 / 23 |
+| Totale | 2.376 | 612 | 242 | 25 / 24 / 23 |
+
+Le due raccolte hanno richiesto 48 letture di dettaglio simulate. I 24 testi invariati non hanno richiesto altre PUT. Questi valori dipendono da indici, volumi, lunghezza delle JD, numero di fonti e distribuzione dei risultati. Non estrapolarli linearmente all'intero registro. Un singolo inventario grande può eccedere la durata o il budget e ripartire dalla prima pagina. Servono ancora misure aggiornate dei consumi esterni, avanzamento per pagina, scheduler e canale di consegna autorizzati. Per i risultati del test remoto, distinto dalle prove locali, vedere [HANDOFF.md](HANDOFF.md).
