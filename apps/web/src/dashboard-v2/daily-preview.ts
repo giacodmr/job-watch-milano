@@ -1,19 +1,8 @@
 import { z } from 'zod';
+import { dailyNote as note } from '../../shared/dashboard-v2';
 
 // Read-only boundary for jw_backend.daily.preview at af24692. This projection
 // has no stable position/revision pair. Never derive one from a row or a URL.
-const note = z
-  .string()
-  .trim()
-  .nullish()
-  .transform((text) =>
-    !text ||
-    /^(?:unknown|unk|n\/a|n\.?d\.?|non (?:disponibile|indicat[oa]|dichiarat[oa]|specificat[oa]|not[oa])|-)$/i.test(
-      text,
-    )
-      ? null
-      : text,
-  );
 const item = z
   .object({
     company: z.string().trim().min(1),

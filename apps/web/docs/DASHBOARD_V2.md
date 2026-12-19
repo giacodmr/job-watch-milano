@@ -2,6 +2,8 @@
 
 19 dicembre 2026 · [branch dedicato](https://github.com/giacodmr/job-watch-milano/tree/codex/dashboard-v2)
 
+[Contratto Dashboard e Chat](DASHBOARD_V2_CONTRACT.md) · 40 test superati con dati sintetici. Le schermate restano isolate dal servizio.
+
 ## Come vedere la dashboard
 
 Da un checkout del branch, con Node 24, esegui i comandi seguenti. La cartella di partenza è la radice del repository.
@@ -76,7 +78,7 @@ Il lettore è un modulo puro in prova, separato dalle schermate. Riceve un ogget
 - Per gli annunci il cui stato è cambiato o chiuso, il lettore rimuove il giudizio ormai superato. I record salvati e quelli già gestiti restano separati. Il conteggio delle posizioni gestite può essere presente senza i singoli dettagli.
 - La preview esaminata non espone la coppia ID e revisione. Vietato dedurre l’identità dal titolo, dall’URL o dalla posizione nell’elenco. Nessuna azione è associata alle righe lette.
 
-## Risultati delle verifiche del 19 dicembre
+## Verifiche precedenti al contratto del 19 dicembre
 
 | Verifica | Esito |
 | --- | --- |
@@ -95,6 +97,6 @@ La suite storica non è certificata interamente. Il test di capacità con 8.000 
 
 La base analizzata è [main 78c3983](https://github.com/giacodmr/job-watch-milano/commit/78c39838095d6959faad765585648238018e5fa8). Il primo commit applicativo è [8fd16b0](https://github.com/giacodmr/job-watch-milano/commit/8fd16b04796a06c3e528158fb8661e913025cfdc). Le PR 66, 67 e 68 sono indipendenti dalla V2. Verificare sempre gli HEAD aggiornati e il mandato prima di modificare il perimetro.
 
-Il passo successivo consigliato è definire un riferimento stabile per ogni posizione e revisione nel servizio privato di lettura. Separare lo stato dell’annuncio dalla scelta personale. Una chiusura non deve cancellare la candidatura. Poi provare una singola azione “Salva” con riscontro dall’altro canale e doppio invio, prima di estendere il CRM. La demo non prova l’integrazione ChatGPT o la sincronizzazione fra dispositivi.
+Il [contratto di integrazione jw.dashboard/1](DASHBOARD_V2_CONTRACT.md) ora copre riferimenti stabili, salvataggio, registrazione di un invio e recupero da entrambi i client simulati. La demo conserva lo stato locale. Il prossimo passo è verificare in isolamento il recupero dopo il riavvio del servizio. Poi si potranno collegare lettura e salvataggio al trasporto privato, dopo averne verificato autorizzazioni e atomicità.
 
 Durante la Fase 3 del 19–20 dicembre mantenere il lavoro isolato. Nessun accesso Cloudflare o intervento su task, collector, dati reali, workflow o PR del collaudo. Nessun deploy o merge. Budget aggiuntivo 0 €.
