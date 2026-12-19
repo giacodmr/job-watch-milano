@@ -2,7 +2,32 @@
 
 Aggiornato il 19 dicembre 2026. Punto di ripresa [PR #66](https://github.com/giacodmr/job-watch-milano/pull/66), ramo `codex/jw-d1-backend-20261219`. Base esaminata `f275d41d0f474753e16e09247d303845bed58c20`. Primo commit del backend `92f056db061ff0e00f19eeb3460fc090ce4d06b1`. L'integrazione ATS è in `caa46a60740a44c2e9a54d8ad8d9cc8d2c68d4bc`, HEAD analizzato per l'archivio, con Validate Job Watch superato. Rileggere HEAD e CI della PR prima di modificare il codice. Consultare `AGENTS.md` e `jw_backend/README.md`. Le PR #58 e #59 sono distinte. Non integrarle implicitamente.
 
-## Integrazione del 19 dicembre 2026
+## Pilot reale del 19 dicembre 2026
+
+Verifica interattiva autorizzata sulla base `8549ea13a59a15f2c9ea4ebc9466d693d1e574c9`. Workers Free attivo confermato dall'utente e dalla dashboard. Risorse dedicate temporanee. Produzione, pianificazioni e main invariati.
+
+### Fonti e lettura
+
+- Le prime chiamate agli inventari Mastercard, Nike e Visa hanno restituito HTTP 429 rispettivamente in 3,68 s, 5,92 s e 6,21 s dal runner. Nessuna deduzione di chiusura. Fonti dichiarate indisponibili per questa prova, senza consumare i retry ordinari. Non estendere il risultato a tutti i tenant Workday.
+- Amazon ha restituito 77 righe su 77 dichiarate per la località normalizzata di Milano. Prima ha restituito una pagina con 10 collegamenti ai dettagli e nessun totale verificabile. Fra quattro pagine Prima ispezionate, due erano a Manchester e due a Milano. Solo le seconde sono entrate nel campione.
+- Campione intenzionale di 13 annunci milanesi, 11 Amazon e 2 Prima. Selezione per analisi di ruoli vicini, casi borderline e due stage di controllo. Data la copertura ridotta, l'operatore ha esteso il campione Amazon entro il tetto complessivo autorizzato di 20. Non è stato impiegato il comando automatico shortlist a quattro posti per fonte. Nessuna modifica al suo limite.
+- Le pagine Amazon verificate non avevano JobPosting JSON-LD. Il nuovo lettore confronta H1, Job ID e percorso e richiede le tre sezioni della descrizione e dei requisiti. Prima ometteva URL e identificatore nel JSON-LD e troncava il corpo prima dei requisiti. Il lettore verifica canonical, organizzazione, titolo e introduzione e legge anche la parte visibile con requisiti e retribuzione. Le fixture sono inventate. Su altri layout il dettaglio può rimanere mancante.
+- I due stage sono stati filtrati prima della lettura puntuale. Undici descrizioni acquisite dai siti ufficiali con le sezioni attese, 60.247 byte normalizzati. Il passaggio finale di raccolta mirata e parsing ha richiesto 54,28 s incluse le richieste di dettaglio. Esclusi scoperta, diagnosi, sviluppo, persistenza e lettura semantica. Non è la durata di una Daily completa.
+
+### Backend remoto e qualità
+
+- D1 e KV temporanei verificati sul piano Free. 56 statement fino alla 0008 applicati una volta su D1 vuoto. Python ha usato il connettore Cloudflare per query parametrizzate e oggetti KV sotto il controllo dell'operatore. Preflight tramite GraphQL e inventario, operazioni contate con limite di sessione. Il connettore non esponeva il residuo REST, perciò questa prova manuale non convalida usage.snapshot, le prenotazioni del runner remoto né il collegamento di una Scheduled Task. Nessun token consegnato al lettore. Non è stato installato un servizio persistente.
+- Undici decisioni semantiche su dati reali, una seconda lettura, dodici giudizi con evidenze confermate in tre lotti da 5, 5 e 2. Il primo lotto è stato ricostruito da D1 e KV eliminando lo stato locale del lettore e confrontando il digest. Si è simulata la perdita del lettore, non un arresto dell'infrastruttura. Prima e ultima risposta replicate senza doppia decisione. Tre ricevute, nessun pacchetto in sospeso. Intervallo fra prima e ultima ricevuta 53 s, non assimilabile al tempo totale.
+- Daily privata letta due volte con esito identico, unica edizione ready e parziale. Tre selezionati e dieci scarti, inclusi i due filtri deterministici. Nessun missing, pending o review. Per gli scarti controllata la rimozione dei dettagli. Otto testi eliminati dalla pulizia, tre riferimenti vivi e tre oggetti rimasti prima della distruzione delle risorse. quick_check ok e foreign_key_check vuoto.
+- Misure dirette comprendenti schema, query di prova e controlli finali. 156 operazioni SQL, 1.317 righe lette, 417 scritte dai metadati D1. File finale 237.568 byte. KV ha confermato 11 PUT, 29 GET, 8 DELETE e una lista. La telemetria aggregata non era ancora allineata al controllo finale. Eliminazione del solo DB e namespace della prova confermata, inventario iniziale ripristinato per identificativo. Nessuna autorizzazione residua per nuove risorse o task.
+- Analisi qualitativa nel contesto della stessa sessione ChatGPT, senza etichette indipendenti. Nessuna precisione o richiamo stimabile. I minimi retributivi Amazon non costituiscono tetti. Riesaminare i casi di vendita prevalente, ruolo Associate e inquadramento elevato. Considerare separatamente le perdite di copertura su Workday. Non attribuire a un'azienda priva di risposta zero posizioni.
+- Test successivi con rete interdetta e fixture sintetiche. Con Python 3.13.5 eseguito `/usr/bin/python3 -B tools/offline_unittest.py discover -s jw_backend -t . -q`. 108 test superati. Non sono state inserite JD vere in repository o fixture.
+
+### Prossimo esperimento
+
+Separare il problema di raccolta Workday da quello dell'accesso della task. Verificare su un runner cloud consentito se la fonte restituisce un inventario dopo il backoff, senza aggirare blocchi. Dimostrare con consenso dedicato che una task può chiedere e confermare un lotto remoto senza ricevere privilegi amministrativi. Evitare di ricostruire infrastruttura o di replicare la prova sintetica già riuscita. Per estendere il perimetro partire dagli estrattori già ammessi di famiglie diverse e distinguere nuove aziende da sonde da convertire in inventari reali.
+
+## Integrazione del 19 dicembre 2026, prima del pilot reale
 
 Base di questa modifica `9d42bfd024caad5df67ad66dff2ea2d5a2cf3bb5`, PR #66 aperta in draft, Validate Job Watch superata. Per il nuovo percorso leggere la sezione iniziale del [README](README.md). Le verifiche più vecchie rimangono sotto come cronologia. Per lo SHA pubblicato e lo stato della CI interrogare la PR.
 

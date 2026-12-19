@@ -86,3 +86,33 @@ class Structured(unittest.TestCase):
             self.assertEqual(http.call_count,1)
             self.assertEqual(turn.used.inventory,3)
             self.assertIsNone(c.take(turn,DAY))
+
+    def test_amazon_visible_sections_require_matching_identity_and_requirements(self):
+        _,job,_=fixture(*CASES[0])
+        page = ('<h1>Business Analyst</h1>Job ID: 12345 | Example<h2>Description</h2>'
+                + 'analyse commercial performance '*6
+                + '<script>ignore this</script><h2>Basic Qualifications</h2>Excel'
+                + '<h2>Preferred Qualifications</h2>SQL and BI<h2>Job details</h2>Other jobs')
+        text = postings.extract(page.encode(),job,'12345')
+        self.assertIn('Basic Qualifications Excel Preferred Qualifications SQL and BI',text)
+        self.assertNotIn('ignore this',text)
+        self.assertNotIn('Other jobs',text)
+        for marker in ('Job ID: 12345','Business Analyst','Basic Qualifications','Job details','Excel'):
+            self.assertRaises(ValueError,postings.extract,page.replace(marker,'').encode(),job,'12345')
+
+    def test_prima_scoped_body_instead_of_truncated_intro(self):
+        _,job,node=fixture(*CASES[1])
+        intro = 'Test strategy and development '*6
+        node.pop('url')
+        node.update(description=intro,hiringOrganization={'name':'Prima'})
+        page = ('<link rel="canonical" href="'+job['canonical_url']+'">'
+                +'<h1>Business Analyst</h1><h2>Descrizione del lavoro</h2>'
+                +intro+'<p>Cosa cerchiamo:</p><li>Analisi di mercato</li>'
+                +'<h2>Informazioni</h2><p>Retribuzione</p><p>40.000 €</p><p>annui</p>')
+        raw=render(node)+page.encode()
+        result=postings.extract(raw,job,'strategy')
+        self.assertIn('Analisi di mercato',result)
+        self.assertIn('40.000 €',result)
+        for marker in ('canonical','Cosa cerchiamo','Informazioni','Business Analyst'):
+            self.assertRaises(ValueError,postings.extract,render(node)+page.replace(marker,'').encode(),job,'strategy')
+        self.assertRaises(ValueError,postings.extract,render(node,node)+page.encode(),job,'strategy')
