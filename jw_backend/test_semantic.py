@@ -216,10 +216,12 @@ class Preview(unittest.TestCase):
         self.assertEqual(report,self.preview())
         self.assertEqual(self.runq(b.command('SELECT delivery FROM jw_day')),[dict(delivery='ready')])
 
-    def test_changed_edition_stops(self):
+    def test_closed_selection_remains_visible(self):
         self.seal(90)
         self.runq(b.command(q.CLOSE,'job1','synthetic-1','confirmed_closed'))
-        self.assertRaises(service.Paused,self.preview)
+        report = self.preview()
+        self.assertEqual(len(report['new']),8)
+        self.assertEqual(sum(r['current_state']=='closed' for r in report['new']),1)
 
     def test_zero_is_an_edition(self):
         self.seal(20)

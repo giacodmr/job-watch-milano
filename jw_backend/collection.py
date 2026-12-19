@@ -24,9 +24,11 @@ WHERE day=?1 AND source=(
 ) RETURNING day,source,route,token,attempts,expires"""
 OWNED = """SELECT day,source,route,token,attempts,expires FROM jw_fetch
 WHERE token=? AND expires>unixepoch()"""
-HEADS = """SELECT id,fp,state,coalesce(revision,'drop:'||fp,'closed') AS version
-FROM jw_item WHERE id IN (SELECT value FROM json_each(?))"""
-WRITE = 'INSERT INTO jw_chunk(token,payload) VALUES(?,?)'
+HEADS = """SELECT id,fp,state,
+ EXISTS(SELECT 1 FROM jw_seen s WHERE s.day=?2 AND s.id=jw_item.id AND s.available=1) AS checked,
+ coalesce(revision,'drop:'||fp,'closed') AS version
+FROM jw_item WHERE id IN (SELECT value FROM json_each(?1))"""
+WRITE = 'INSERT INTO jw_scan(token,payload,seen) VALUES(?,?,?)'
 HOLD = """UPDATE jw_fetch SET code='HTTP_429',
 cooldown=max(cast(?2 AS INTEGER),unixepoch()+900)
 WHERE token=?1 AND expires>unixepoch() RETURNING cooldown"""
@@ -162,14 +164,20 @@ def ingest(run, lease, found, document, *, paused=False):
     keys = list(found)
     for offset in range(0, len(keys), 20):
         page = keys[offset:offset+20]
-        heads = {r['id']: r for r in run(b.command(HEADS, b.encode(page)))}
-        changes = []
+        heads = {r['id']: r for r in run(b.command(HEADS, b.encode(page), lease['day']))}
+        changes, seen = [], []
         for key in page:
             job, market = found[key]
             old = heads.get(key, {})
             previous = old.get('fp') or ''
             same = previous.partition(':')[0] == job['fingerprint']
-            if same and not archive and old['state'] not in ('missing','unavailable'):
+            # Replay after a lost checkpoint may reuse this edition's verified detail.
+            # Across days even an identical title and URL can hide changed requirements.
+            kind = 'new' if not previous else ('unchanged' if same else 'modified')
+            fact = [key, kind, 0, 0]
+            seen.append(fact)
+            if same and old['checked'] and old['state'] not in ('missing','unavailable'):
+                fact[3] = 1
                 continue
             try:
                 request = b.observation(lease['day'], key, job, expected=old.get('version'),
@@ -178,9 +186,13 @@ def ingest(run, lease, found, document, *, paused=False):
                 errors += 1
                 continue
             if request['params'][6] == 'reject':
+                fact[2] = 1
                 if previous == job['fingerprint']:
                     continue
             else:
+                if same and not archive and old['state'] not in ('missing','unavailable'):
+                    fact[3] = 1
+                    continue
                 revision = request['params'][3]
                 handle = None
                 try:
@@ -188,6 +200,7 @@ def ingest(run, lease, found, document, *, paused=False):
                         handle = document(key, job, revision)
                     elif not paused and not throttle:
                         fp, revision, handle = document.prepare(key, job, revision, old)
+                        fact[3] = 1
                         if handle is None:  # Both metadata and text match.
                             continue
                         job = dict(job, fingerprint=fp)
@@ -199,6 +212,9 @@ def ingest(run, lease, found, document, *, paused=False):
                 except FileNotFoundError:
                     pass
                 if handle is not None:
+                    fact[3] = 1
+                    if previous and previous != job['fingerprint']:
+                        fact[1] = 'modified'
                     request = b.observation(lease['day'], key, job, expected=old.get('version'),
                                             market=market, document=handle, revision=revision)
                 elif same:
@@ -207,8 +223,7 @@ def ingest(run, lease, found, document, *, paused=False):
                         errors += 1
                     continue
             changes.append(request['params'])
-        if changes:
-            run(b.command(WRITE, lease['token'], b.encode(changes)))
+        run(b.command(WRITE, lease['token'], b.encode(changes), b.encode(seen)))
     return errors, throttle
 
 

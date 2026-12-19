@@ -117,9 +117,9 @@ def _metrics(meta):
     return tuple(meta[k] for k in names)
 
 
-def reserve(client, store, snapshot, units):
+def reserve(client, store, snapshot, units, *, day=None):
     """One fresh token per attempt. A timeout is charged, never replay a local balance."""
-    token = uuid4().hex
+    token = (day+'/' if day else '') + uuid4().hex
     request = admission(snapshot, units, token)
     start = monotonic()
     rows, meta = client.measured(request)
@@ -132,7 +132,9 @@ def reserve(client, store, snapshot, units):
             or size > min(500_000_000,5_000_000_000-snapshot.account_bytes+snapshot.database_bytes)):
         client(b.command(BLOCK,token))
         raise Paused('control cost exceeded')
-    return Turn(client,store,token,units,start+240,size)
+    turn = Turn(client,store,token,units,start+240,size)
+    turn.caps = snapshot.caps()
+    return turn
 
 
 METERED = postings.ADAPTERS | {'collect_lever','collect_smartrecruiters',

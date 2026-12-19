@@ -5,6 +5,7 @@ import re
 from uuid import uuid4
 
 from . import backend as b, queries as q, service
+from .archive import Archive
 
 SCHEMA = 'jw.fit.1'
 MAX_PACKET = 280_000
@@ -40,6 +41,9 @@ def _packet(token, pairs):
 
 
 def _read(run, reader, token, rows, limit):
+    owner = getattr(reader, '__self__', None)
+    if len(rows)>1 and isinstance(owner,Archive) and reader==owner.read:
+        reader = owner.batch_reader(rows)
     pairs = []
     for row in sorted(rows,key=lambda r:r['revision']):
         try:
@@ -196,8 +200,13 @@ def accept(run, reader, raw):
     try:
         run(b.command(ACCEPT,batch,fingerprint,digest,payload))
     except service.Unconfirmed:
-        pass
-    saved = run(b.command(LOOKUP,batch))
+        # A metered transport is frozen after a timeout. Reconcile on a fresh turn.
+        try:
+            saved = run(b.command(LOOKUP,batch))
+        except service.Paused:
+            raise service.Unconfirmed('unconfirmed semantic submission') from None
+    else:
+        saved = run(b.command(LOOKUP,batch))
     if not saved or saved[0]['digest'] != digest:
         raise service.Unconfirmed('retry identical reply with a fresh budget')
     return _receipt(saved[0],fingerprint)

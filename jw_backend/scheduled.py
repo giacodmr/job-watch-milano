@@ -5,7 +5,7 @@ import sys
 import time
 
 from . import archive, backend as b, budget, collection, daily, pages, pilot, queries as q
-from . import runner, semantic, service
+from . import operations, runner, semantic, service
 
 SOURCES = ('Amazon','Roland Berger','Scalapay','Adyen','Qonto')
 LIMIT = budget.Units(reads=60000,writes=1500,gets=12,puts=4,deletes=20,
@@ -171,6 +171,26 @@ def run(host, day, routes):
                 preview=first,removed=removed)
 
 
+def acceptance(host, day, routes):
+    """Same supervisor as daily. Sampling and private numbered excerpts are trial-only."""
+    def read(packet,attempt):
+        items = excerpts(packet)
+        data = exchange('read',dict(batch=packet['batch'],items=items,
+                        error='INVALID_REPLY' if attempt else None))
+        return envelope(packet['batch'],data,items)
+
+    result = operations.supervise(host,routes,day=day,read=read,trial=True)
+    # Scheduler completion is deliberately irrelevant. A sample is always partial.
+    result['accepted'] = bool(result.get('sealed') and result.get('delivery')=='ready'
+        and result.get('state')=='partial' and 15<=result['observed']<=20
+        and not (result['queued'] or result['missing'] or result['unavailable']
+                 or result['inconsistent'] or result['more_cleanup'])
+        and result['evaluations']-result['second_reads']==result['observed']-result['filtered']
+        and result['receipts'] and len(result['sources'])==len(SOURCES)
+        and all(r['code']=='SAMPLE' for r in result['sources']))
+    return result
+
+
 def main():
     config = exchange('init',None)
     if config['trial']!='temporary-free' or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',config['day']):
@@ -187,7 +207,9 @@ def main():
     host = runner.Runner(client,client,measure,
                          dict.fromkeys(('tick','next','answer','preview','maintain'),LIMIT))
     routes = runner.shortlist(companies=SOURCES)
-    if config.get('operation')=='recover_amazon':
+    if config.get('operation')=='acceptance':
+        result = acceptance(host,config['day'],routes)
+    elif config.get('operation')=='recover_amazon':
         turn = host.turn('tick')
         outcomes = pages.recover_amazon(turn,config['day'],routes)
         result = dict(recovery=outcomes,api=turn.finish().api)

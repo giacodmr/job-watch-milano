@@ -220,13 +220,21 @@ def collect(turn, day, routes, *, send=None):
     docs = turn.documents(routes)
     sample = route.mapping.get('jw_sample') is True
     prima = sample and route.adapter=='collect_prima_official'
-    smart = sample and route.adapter=='collect_smartrecruiters'
+    smart = route.adapter=='collect_smartrecruiters'
     greenhouse = sample and route.adapter=='collect_greenhouse'
-    qonto = sample and route.adapter=='collect_ashby' and lease['source']=='Qonto'
+    qonto = route.adapter=='collect_ashby' and lease['source']=='Qonto'
+    feed = None
     if route.adapter not in PAGED and not (prima or smart or greenhouse or qonto):
         if sample:
             raise ValueError('unsupported sample adapter')
-        return c.accept(turn,lease,route,turn.fetch(route.mapping),docs)
+        pair = turn.fetch(route.mapping)
+        if (not isinstance(pair,tuple) or len(pair)!=2 or pair[1] is not True
+                or not isinstance(pair[0],dict) or not isinstance(pair[0].get('jobs'),list)
+                or pair[0].get('coverage')!='VERIFIED' or pair[0].get('failure_kind')
+                or pair[0].get('retry_after_at') or pair[0].get('record_errors')):
+            return c.accept(turn,lease,route,pair,docs)
+        # Single-feed adapters can still have more JD than one turn can reserve.
+        feed = pair[0]['jobs']
     saved = turn(b.command(READ,day,lease['source']))
     state,count = (json.loads(saved[0]['cursor']),saved[0]['observed']) if saved else ({},0)
     if send is None:
@@ -240,7 +248,9 @@ def collect(turn, day, routes, *, send=None):
         return c.finish(turn,lease,status,code,count,deadline)
 
     try:
-        if smart:
+        if feed is not None:
+            jobs,following = feed,None
+        elif smart:
             jobs,following = _smart(route.mapping,state,send)
         elif qonto:
             jobs,following = _qonto(send,docs),None
@@ -286,6 +296,20 @@ def collect(turn, day, routes, *, send=None):
         return failure('SCHEMA_CHANGED')
     if sample and not prima:
         found,slots = _sample(turn,lease,found)
+    if not sample and (feed is not None or qonto or smart):
+        # Re-read the same inventory page on continuation. Never persist postings in D1.
+        # Refuse to skip a changed prefix. A new snapshot is needed on drift.
+        keys = sorted(found)
+        stamp = sha256(b.encode([(k,found[k][0]['fingerprint']) for k in keys]).encode()).hexdigest()
+        if state.get('stamp',stamp)!=stamp:
+            return failure('INVENTORY_DRIFT')
+        start = state.get('index',0)
+        if start+20<len(keys):
+            following = dict(state,index=start+20,stamp=stamp)
+        elif following:
+            following.pop('index',None)
+            following.pop('stamp',None)
+        found = {k:found[k] for k in keys[start:start+20]}
     bad,deadline = c.ingest(turn,lease,found,docs)
     if deadline:
         return failure('HTTP_429',deadline)

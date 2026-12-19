@@ -23,6 +23,10 @@ def encode(obj):
 
 
 def command(statement, *values):
+    if statement == sql.SEAL:
+        # The local day may contain 23 or 25 hours. Never subtract nine hours from due.
+        midnight = datetime.combine(date.fromisoformat(values[0]), time(), ZoneInfo('Europe/Rome'))
+        values = (*values, int(midnight.timestamp()))
     return {'sql': statement, 'params': [str(v) for v in values]}
 
 

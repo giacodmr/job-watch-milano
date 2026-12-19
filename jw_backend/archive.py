@@ -21,7 +21,6 @@ WHERE handle IN (
   AND NOT EXISTS(SELECT 1 FROM jw_personal WHERE info->>'$.document'=d.handle)
   ORDER BY due LIMIT cast(? AS INTEGER)
 ) RETURNING handle"""
-DONE = "DELETE FROM jw_document WHERE handle=? AND phase='deleting'"
 CURRENT = """SELECT id,revision,fp,info,state FROM jw_item WHERE id=? AND revision=?"""
 SAVED = """SELECT id,revision,fp,info FROM jw_personal WHERE id=? AND revision=?"""
 REPAIR = """UPDATE jw_item SET info=json_set(info,'$.document',?1),fp=?2,
@@ -134,15 +133,32 @@ class Archive:
             revision = old['version']
         return fp, revision, self._stage(revision, raw, digest)
 
+    def batch_reader(self, rows):
+        """One live-set check per packet. Still validate each binding, size and digest."""
+        keys = [json.loads(r['info'])['document'] for r in rows]
+        live = self.run(b.command("""SELECT handle,unixepoch()-created AS age FROM jw_document
+            WHERE phase='live' AND handle IN (SELECT value FROM json_each(?))""", b.encode(keys)))
+        ages = {r['handle']:r['age'] for r in live}
+
+        def read(handle):
+            if handle not in ages:
+                raise FileNotFoundError('inactive document')
+            return self._verified(handle, ages[handle])
+        return read
+
     def read(self, handle):
-        revision, digest = validate(handle)
+        validate(handle)
         rows = self.run(b.command(LIVE, handle))
         if not rows:
             raise FileNotFoundError('inactive document')
+        return self._verified(handle, rows[0]['age'])
+
+    def _verified(self, handle, age):
+        revision, digest = validate(handle)
         try:
             raw = self.store.get(handle)
         except FileNotFoundError:
-            if rows[0]['age'] < 180:
+            if age < 180:
                 raise Unconfirmed('KV propagation pending') from None
             raise
         if not raw or len(raw) > MAX_BYTES or sha256(raw).hexdigest() != digest:
@@ -214,5 +230,8 @@ class Archive:
             handle = row['handle']
             validate(handle)
             self.store.delete(handle)
-            self.run(b.command(DONE, handle))
+        if rows:
+            self.run(b.command("DELETE FROM jw_document WHERE phase='deleting' "
+                               "AND handle IN (SELECT value FROM json_each(?))",
+                               b.encode([r['handle'] for r in rows])))
         return len(rows)

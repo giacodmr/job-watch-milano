@@ -7,6 +7,8 @@
       !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw Error('invalid trial');
   const slot = 'trial-'+db;
   let state = load(slot);
+  if (state && (state.sha!==sha || state.kv!==kv || state.label!==label || state.day!==day))
+    throw Error('trial identity changed');
   const github = async path => {
     const r = await tools.mcp__codex_apps__github_fetch_file({
       path,ref:sha,repository_full_name:'giacodmr/job-watch-milano'
@@ -20,7 +22,7 @@
       'enrich_semantic_jds','jd_retry','checkout_collector','dojo_collector','fineco_collector',
       'nexi_collector','paypal_collector','revolut_collector','unicredit_collector','worldline_collector'
     ].map(n=>n+'.py').concat(
-      ['__init__','archive','backend','budget','collection','daily','details','pages','pilot',
+      ['__init__','archive','backend','budget','collection','daily','details','operations','pages','pilot',
        'postings','queries','runner','scheduled','semantic','service','usage'].map(n=>'jw_backend/'+n+'.py'),
       ['companies_job_watch_v2','job_watch_rules','job_watch_batches','ats_mapping_jw1',
        'ats_mapping_jw2','ats_mapping_jw3','ats_mapping_jw4'].map(n=>n+'.json'));
@@ -94,7 +96,7 @@
     const r=await tools.exec_command({cmd:'cd '+dir+' && stty raw -echo && exec /usr/bin/python3 -B -u -m jw_backend.scheduled',
       tty:true,yield_time_ms:1000});
     if(!r.session_id || !r.output.includes('["init",null]')) throw Error('operator unavailable');
-    state={sid:r.session_id,used:{query:0,put:0,get:0,delete:0,api:0,reads:0,writes:0}};
+    state={sha,kv,label,day,sid:r.session_id,used:{query:0,put:0,get:0,delete:0,api:0,reads:0,writes:0}};
     store(slot,state);
     frame=await send(config);
   } else {

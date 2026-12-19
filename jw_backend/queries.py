@@ -32,12 +32,16 @@ HEALTH = 'SELECT * FROM jw_health'
 SEAL = """UPDATE jw_day SET sealed=unixepoch(),delivery='ready',
  partial=(h.failed+h.unavailable>0),selected=h.ready
 FROM jw_health h WHERE jw_day.day=?1 AND h.day=?1 AND jw_day.sealed IS NULL
- AND h.due<=unixepoch() AND h.blockers+h.work+h.missing=0
+ AND cast(?2 AS INTEGER)<=unixepoch() AND h.blockers+h.work+h.missing=0
+ AND NOT EXISTS (SELECT 1 FROM jw_day_packet a LEFT JOIN jw_packet k USING(token)
+  LEFT JOIN jw_receipt r USING(token) WHERE a.day=?1 AND
+   (k.token IS NULL OR (k.reply IS NULL)!=(r.digest IS NULL)
+    OR (k.reply IS NOT NULL AND k.n IS NOT r.n)))
 RETURNING day,sealed,partial,selected"""
 REPORT = """SELECT id,revision,info,assessment FROM jw_item WHERE edition=? AND state='keep'
 ORDER BY assessment->>'$.score' DESC,id"""
 SEND = """UPDATE jw_day SET delivery='sending',delivery_token=?2
-WHERE day=?1 AND delivery='ready'
+WHERE day=?1 AND delivery='ready' AND due<=unixepoch()
 AND selected=(SELECT count(*) FROM jw_item WHERE edition=?1 AND state='keep')
 RETURNING day,delivery_token"""
 UNKNOWN = """UPDATE jw_day SET delivery='unknown' WHERE delivery_token=? AND delivery='sending'

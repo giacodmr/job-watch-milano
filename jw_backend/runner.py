@@ -87,8 +87,8 @@ class Runner:
         self.client,self.store = client,store
         self.measure,self.units = measure,units
 
-    def turn(self, operation):
-        return budget.reserve(self.client,self.store,self.measure(),self.units[operation])
+    def turn(self, operation, *, day=None):
+        return budget.reserve(self.client,self.store,self.measure(),self.units[operation],day=day)
 
     def tick(self, day, routes):
         """One operator invocation. Reconcile before planning, even after an uncertain ACK."""
@@ -150,8 +150,8 @@ class Runner:
                     sources=turn(b.command(STATUS,day)),
                     recovery=turn(b.command(RECOVERY,MAX_ATTEMPTS-1,MAX_ATTEMPTS-1))[0])
 
-    def maintain(self):
-        turn = self.turn('maintain')
+    def maintain(self, *, day=None):
+        turn = self.turn('maintain',day=day)
         removed = turn.documents({}).sweep(limit=20)
         for sql in (semantic.PURGE,q.PURGE,budget.PURGE):
             turn(b.command(sql))
@@ -165,18 +165,22 @@ class Runner:
         turn.finish()
         return report
 
-    def reader(self, raw):
+    def reader(self, raw, *, day=None):
         """Only two accepted inputs. The host gives the reader no operator commands."""
         if raw=='NEXT':
-            turn = self.turn('next')
+            turn = self.turn('next',day=day)
             previous = turn(b.command(ACTIVE))
             read = turn.documents({}).read
-            packet = (semantic.resume(turn,read,previous[0]['batch']) if previous
-                      else semantic.issue(turn,read,size=5))
+            try:
+                packet = (semantic.resume(turn,read,previous[0]['batch']) if previous
+                          else semantic.issue(turn,read,size=5))
+            except ValueError:
+                turn.finish()
+                raise
             turn.finish()
             return packet
         semantic._parse(raw)  # Reject unknown verbs and malformed envelopes before reserving.
-        receipt = pilot.receive(self.client,self.store,self.measure(),self.units['answer'],raw)
+        receipt = pilot.receive(self.client,self.store,self.measure(),self.units['answer'],raw,day=day)
         return {key:receipt[key] for key in ('confirmed','digest')}
 
 
@@ -206,15 +210,16 @@ def serve_one(runner, channel, *, reader_uid):
 
 def main():
     """Run one private operator action or one reader request with inherited descriptors only."""
+    from . import operations
     import argparse
     import json
     import os
     from datetime import datetime
     from zoneinfo import ZoneInfo
-    parser = argparse.ArgumentParser(description='Isolated Job Watch pilot, no provisioning or delivery')
-    parser.add_argument('action',choices=['advance','reader','maintain','preview','status'])
+    parser = argparse.ArgumentParser(description='Private Job Watch operator, no provisioning or delivery')
+    parser.add_argument('action',choices=['daily','monitor','advance','reader','maintain','preview','status'])
     parser.add_argument('--day',default=datetime.now(ZoneInfo('Europe/Rome')).date().isoformat())
-    parser.add_argument('--company',action='append',choices=TARGETS+tuple(EXTENSION))
+    parser.add_argument('--company',action='append')
     parser.add_argument('--config-fd',required=True,type=int)
     parser.add_argument('--channel-fd',required=True,type=int)
     args = parser.parse_args()
@@ -235,7 +240,13 @@ def main():
     with os.fdopen(args.channel_fd,'wb') as out:
         if out.isatty():
             raise PermissionError('private channel required')
-        if args.action=='advance':
+        if args.action=='daily':
+            value = operations.supervise(host,operations.routes_for(args.company),day=args.day)
+        elif args.action=='monitor':
+            turn = host.turn('preview')
+            value = operations.report(turn,args.day)
+            turn.finish()
+        elif args.action=='advance':
             value = host.advance(args.day,shortlist(companies=args.company or TARGETS))
         elif args.action=='status':
             turn = host.turn('preview')

@@ -83,9 +83,9 @@ def present(client, store, snapshot, units, *, batch=None, size=5, lane='daily')
     return packet,asdict(used)
 
 
-def receive(client, store, snapshot, units, raw):
+def receive(client, store, snapshot, units, raw, *, day=None):
     """Use a fresh reservation. No collector, delivery or sealing during retries."""
-    turn = budget.reserve(client,store,snapshot,units)
+    turn = budget.reserve(client,store,snapshot,units,day=day)
     try:
         receipt = semantic.accept(turn,turn.documents({}).read,raw)
     except ValueError:

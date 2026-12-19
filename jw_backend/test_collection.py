@@ -89,7 +89,7 @@ class Integration(unittest.TestCase):
         self.db.execute('UPDATE jw_fetch SET expires=0 WHERE token=?',(a['token'],))
         successor = c.take(self.runq, DAY)
         self.assertEqual(successor['source'],a['source'])
-        self.assertRaises(sqlite3.IntegrityError, self.runq, c.WRITE, a['token'], '[]')
+        self.assertRaises(sqlite3.IntegrityError, self.runq, c.WRITE, a['token'], '[]', '[["test","new",0,0]]')
         self.assertRaises(c.Unconfirmed, c.finish, self.runq, a, 'ok', 'VERIFIED')
         c.finish(self.runq, successor, 'unavailable','HTTP_429', deadline=4102444800)
         self.assertIsNone(c.take(self.runq, DAY))
