@@ -48,7 +48,25 @@ def _workday(mapping, offset, send):
     return data.get('total'), jobs
 
 
-def _amazon(state, send):
+def _amazon_text(row, job, sid):
+    """Use only the three full fields on the exact inventory row, never description_short."""
+    if (not re.fullmatch('[0-9]+',sid) or str(collector._amazon_job_id(row))!=sid
+            or collector._amazon_job_url(row)!=job['canonical_url']
+            or not re.fullmatch(r'https://www[.]amazon[.]jobs/[a-z]{2}(?:-[a-zA-Z]{2})?/jobs/'+
+                                re.escape(sid)+r'(?:/[^/?#]+)?/?',job['canonical_url'])
+            or collector.clean_text(row.get('title'))!=job['title']):
+        raise FileNotFoundError('unverified Amazon row')
+    fields = ('description','basic_qualifications','preferred_qualifications')
+    if not all(isinstance(row.get(k),str) for k in fields):
+        raise FileNotFoundError('missing Amazon fields')
+    text,basic,preferred = [details.clean_html(row[k]) for k in fields]
+    if (len(text)<120 or not basic or not preferred or text.endswith(('...','…'))
+            or text==details.clean_html(row.get('description_short'))):
+        raise FileNotFoundError('incomplete Amazon fields')
+    return ' '.join((text,'Basic Qualifications',basic,'Preferred Qualifications',preferred))
+
+
+def _amazon(state, send, embedded=None):
     cities = list(collector.AMAZON_TARGETS)
     if not state.get('norms'):
         city = cities[state.get('city',0)]
@@ -74,6 +92,8 @@ def _amazon(state, send):
             department=row.get('job_category') or row.get('business_category'),
             published_at=row.get('posted_date') or row.get('posted_at'),
             updated_at=row.get('updated_time'),canonical=url,apply_url=url))
+        if embedded is not None:
+            embedded[collector.key('Amazon',sid)] = row
     following = _next(state,data['hits'],jobs)
     if following is None:
         city,norms = state.get('city',0),state['norms'][1:]
@@ -244,7 +264,15 @@ def collect(turn, day, routes, *, send=None):
             total,jobs = _workday(route.mapping,state.get('offset',0),send)
             following = _next(state,total,jobs)
         else:
-            jobs,following = _amazon(state,send)
+            embedded = {}
+            jobs,following = _amazon(state,send,embedded)
+            original = docs.load
+            def load(key,job):
+                try:
+                    return _amazon_text(embedded[key],job,key.removeprefix('Amazon::'))
+                except FileNotFoundError:
+                    return original(key,job)
+            docs.load = load
         found,errors = c.normalize(route,jobs)
     except requests.RequestException as exc:
         status = getattr(exc.response,'status_code',0)
@@ -270,3 +298,31 @@ def collect(turn, day, routes, *, send=None):
         return c.finish(turn,lease,'ok','VERIFIED',count)
     turn(b.command(ADVANCE,lease['token'],b.encode(following),count))
     return dict(source=lease['source'],outcome='waiting',code='CONTINUE',observed=count)
+
+def recover_amazon(turn, day, routes):
+    """One bounded Milan inventory read for unresolved identities. No new observations."""
+    route = routes['Amazon']
+    missing = turn(b.command("""SELECT j.id,j.revision,j.fp FROM jw_item j
+      JOIN jw_fetch f ON f.source='Amazon' AND f.day=j.day
+      WHERE j.day=? AND j.state='missing' AND j.info->>'$.company'='Amazon'
+        AND j.info->>'$.market'='milan' AND j.info->>'$.document' IS NULL
+        AND f.route=? AND f.outcome='partial' AND f.code='SAMPLE' LIMIT 4""",day,route.signature))
+    if not missing or turn(b.command(details.PAUSED,route.bucket,route.bucket)):
+        return []
+    def send(url,**kwargs):
+        return _request(turn,url,**kwargs)
+    city = list(collector.AMAZON_TARGETS).index('Milan')
+    try:
+        _,state = _amazon(dict(city=city),send)
+        embedded = {}
+        jobs,_ = _amazon(state,send,embedded)
+    except requests.RequestException as exc:
+        if getattr(exc.response,'status_code',0)==429:
+            until = c.retry_deadline(collector.throttle_deadline(exc,collector.utc_now()))
+            turn(b.command(details.PAUSE,route.bucket,until))
+        return []
+    found,_ = c.normalize(route,jobs)
+    docs = turn.documents(routes)
+    docs.load = lambda key,job: _amazon_text(embedded[key],job,key.removeprefix('Amazon::'))
+    return [docs.repair(row['id'],row['revision']) for row in missing
+            if row['id'] in found and found[row['id']][0]['fingerprint']==row['fp']]

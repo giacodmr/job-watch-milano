@@ -108,6 +108,8 @@ def run(host, day, routes):
         timings.append(dict(source,seconds=round(time.monotonic()-start,2),detail=used.detail))
     turn = host.turn('tick')
     health = turn(b.command(q.HEALTH))
+    if health and health[0]['missing'] and 'Amazon' in routes:
+        pages.recover_amazon(turn,day,routes)
     if health and health[0]['missing']:
         pilot.retry_one(turn,turn.documents(routes),day)
     count = turn(b.command('SELECT count(*) n FROM jw_item'))[0]['n']
@@ -168,7 +170,13 @@ def main():
     client = Connector()
     host = runner.Runner(client,client,measure,
                          dict.fromkeys(('tick','next','answer','preview','maintain'),LIMIT))
-    result = run(host,config['day'],runner.shortlist(companies=SOURCES))
+    routes = runner.shortlist(companies=SOURCES)
+    if config.get('operation')=='recover_amazon':
+        turn = host.turn('tick')
+        outcomes = pages.recover_amazon(turn,config['day'],routes)
+        result = dict(recovery=outcomes,api=turn.finish().api)
+    else:
+        result = run(host,config['day'],routes)
     exchange('done',result)
 
 

@@ -280,6 +280,50 @@ class Cloud(unittest.TestCase):
         self.assertIn('3 years',view)
         self.assertNotIn(body,view)
 
+    @staticmethod
+    def amazon_row():
+        return dict(id_icims='123',title='Business Analyst',job_path='/en/jobs/123/business-analyst',
+                    description='Work on pricing and strategy. '*12,description_short='An overview',
+                    basic_qualifications='Basic skills',preferred_qualifications='Analytical skills',
+                    location='Milano, Italy')
+
+    def test_amazon_full_inventory_text_avoids_detail_redirect(self):
+        self.routes=runner.shortlist(companies=['Amazon'])
+        self.step(dict(jobs=[dict(normalized_location='Milan, IT')]))
+        with patch.object(pages,'_request',return_value=dict(hits=1,jobs=[self.amazon_row()])), \
+                patch('requests.get') as fetch:
+            self.host.tick(DAY,self.routes)
+        fetch.assert_not_called()
+        self.assertEqual(len(self.store.data),1)
+        raw,=self.store.data.values()
+        self.assertIn(b'Basic skills Preferred Qualifications Analytical skills',raw)
+        self.assertNotIn('Basic skills',' '.join(self.db.iterdump()))
+
+    def test_amazon_short_or_mismatched_inventory_rows_rejected(self):
+        row=self.amazon_row()
+        job=dict(title=row['title'],canonical_url='https://www.amazon.jobs'+row['job_path'])
+        for change in (dict(id_icims='456'),dict(title='Other'),dict(job_path='/en/jobs/456'),
+                       dict(description_short=row['description']),dict(basic_qualifications=''),
+                       dict(description='Summary'),dict(preferred_qualifications=None)):
+            self.assertRaises(FileNotFoundError,pages._amazon_text,dict(row,**change),job,'123')
+
+    def test_repair_only_previously_selected_milan_identities(self):
+        self.routes=runner.shortlist(companies=['Amazon'])
+        discovery=dict(jobs=[dict(normalized_location='Milan, IT')])
+        self.step(discovery)
+        rows=[dict(self.amazon_row(),id_icims=str(i),job_path='/en/jobs/'+str(i)) for i in range(5)]
+        with patch.object(pages,'_request',return_value=dict(hits=5,jobs=[dict(j,description='') for j in rows])), \
+                patch('requests.get',return_value=Mock(status_code=301)):
+            state=self.host.tick(DAY,self.routes)
+        self.assertEqual(state['health'][0]['missing'],4)
+        rows[0]['title']='Changed title'
+        turn=self.host.turn('tick')
+        with patch.object(pages,'_request',side_effect=[discovery,dict(hits=5,jobs=rows)]):
+            self.assertEqual(pages.recover_amazon(turn,DAY,self.routes),['restored']*3)
+        turn.finish()
+        self.assertEqual(self.db.execute("SELECT count(*) FROM jw_item WHERE state='missing'").fetchone()[0],1)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM jw_item").fetchone()[0],4)
+
     def test_prima_limits_location_probes(self):
         r = fixture(*CASES[1])[0]
         r.mapping['jw_sample']=True
