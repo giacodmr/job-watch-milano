@@ -2,7 +2,19 @@
 
 Base analizzata `f275d41d0f474753e16e09247d303845bed58c20`. Questo pacchetto Python è indipendente dai pilot, dalla web app e dal flusso di produzione. Non registra workflow, non avvia raccolte e non invia candidature. Python 3.11+ con dati IANA Europe/Rome e SQLite 3.38+ con funzioni JSON.
 
-## Fase 3A · Prova incrementale di due giorni
+## Sviluppo offline separato dalla Fase 3A
+
+Il ramo `codex/jw-offline-3b-20261219` parte da `b412f1d208ca175d906c2afaf3c04bb98fb94f2d` della PR #66. Il collaudo del 19–20 dicembre usa ancora quella versione e lo schema 0010. Le modifiche qui descritte sono solo per la valutazione offline. Non aggiornare il database del collaudo in corso.
+
+- [Capacità e aziende proposte](LOAD_LAB.md) descrive due giorni sintetici su 30 e 89 fonti. Eseguire `python3 -B -m jw_backend.load_lab` in un processo dedicato.
+- [Benchmark dei lettori](FIT_BENCHMARK.md) spiega come produrre 25 casi ciechi e correggere le risposte. Il codice non chiama modelli.
+- [Risultati e riproduzione](HANDOFF.md) riporta i confronti con il codice precedente, i test di recupero e i limiti.
+
+Il percorso ottimizzato richiede lo schema fino alla nuova migrazione 0011. Nelle prove locali applicare tutte le migrazioni a SQLite in memoria. Questa versione legge il cursore insieme alla prenotazione della fonte. Un’unica istruzione registra l’avanzamento o la fine della pagina e aggiorna i contatori. Le scritture dei singoli annunci precedono questo passo e mantengono le protezioni di ripresa preesistenti. I campioni con tetto restano esclusi dai contatori degli inventari completi.
+
+Per Workday, il processo distanzia di almeno un secondo gli avvii di pagina e dettaglio verso lo stesso host. È un parametro sperimentale, indipendente dalle scadenze persistenti imposte dai 429. Si applica alle richieste avviate dal codice del percorso paginato nel singolo processo. I tentativi interni del client HTTP e gli altri processi restano fuori da questa misura. Un totale positivo diverso durante la paginazione produce copertura parziale con codice `INVENTORY_DRIFT`. Un totale azzerato dopo la prima pagina resta gestito secondo il comportamento già supportato di Workday.
+
+## Stato storico della Fase 3A · Prova incrementale di due giorni
 
 Il percorso di prova usa `scale.js` come ingresso del supervisore privato, `scheduled.js` come trasporto e `scheduled.scale` con lo stesso supervisore della Daily. Migrare fino alla 0010. Le modalità precedenti restano separate. La prova non avvia servizi all'importazione.
 

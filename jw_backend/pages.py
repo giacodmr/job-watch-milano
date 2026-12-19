@@ -9,11 +9,14 @@ import collector
 from . import backend as b, collection as c, details
 
 READ = 'SELECT cursor,observed FROM jw_cursor WHERE day=? AND source=?'
-ADVANCE = 'INSERT INTO jw_advance(token,cursor,observed) VALUES(?,?,cast(? AS INTEGER))'
+ADVANCE = """INSERT INTO jw_page_commit(token,cursor,observed,inventory_rows)
+ VALUES(?,nullif(?,''),cast(? AS INTEGER),cast(? AS INTEGER))"""
 PAGED = {'collect_workday','collect_amazon'}
 
 
 def _request(turn, url, **kwargs):
+    if 'json' in kwargs:
+        details.pace_workday(urlsplit(url).hostname or '')
     turn.spend(inventory=3)  # two retries configured in SourceSession
     method = 'POST' if 'json' in kwargs else 'GET'
     response = collector.get_session().request(method,url,allow_redirects=False,
@@ -237,8 +240,8 @@ def collect(turn, day, routes, *, send=None):
         # Single-feed adapters can still have more JD than one turn can reserve.
         feed = pair[0]['jobs']
         inventory_rows = pair[0].get('inventory_count')
-    saved = turn(b.command(READ,day,lease['source']))
-    state,count = (json.loads(saved[0]['cursor']),saved[0]['observed']) if saved else ({},0)
+    saved = lease['page_cursor']
+    state,count = (json.loads(saved),lease['observed']) if saved is not None else ({},0)
     if send is None:
         def send(url,**kwargs):
             return _request(turn,url,**kwargs)
@@ -274,6 +277,9 @@ def collect(turn, day, routes, *, send=None):
             jobs,following = _prima(turn,route,lease),None
         elif route.adapter=='collect_workday':
             total,jobs = _workday(route.mapping,state.get('offset',0),send)
+            if (state.get('offset') and type(total) is int and total>0
+                    and total!=state.get('total')):
+                return failure('INVENTORY_DRIFT')
             following = _next(state,total,jobs)
         else:
             embedded = {}
@@ -326,15 +332,17 @@ def collect(turn, day, routes, *, send=None):
         return failure('BAD_RECORD')
     if sample and (count>=4 or following is None):
         return c.finish(turn,lease,'partial','SAMPLE',count)
-    if following is None:
-        result = c.finish(turn,lease,'ok','VERIFIED',count)
+    if sample:
+        # Sample pages are excluded from the full-inventory counters.
+        turn(b.command("INSERT INTO jw_advance(token,cursor,observed) VALUES(?,?,cast(? AS INTEGER))",
+                       lease['token'],b.encode(following),count))
     else:
-        turn(b.command(ADVANCE,lease['token'],b.encode(following),count))
-        result = dict(source=lease['source'],outcome='waiting',code='CONTINUE',observed=count)
-    if not sample:
-        turn(b.command('''UPDATE jw_scale_source SET rows_seen=rows_seen+cast(? AS INTEGER),
-            pages=pages+1 WHERE day=? AND source=?''',inventory_rows,day,lease['source']))
-    return result
+        turn(b.command(ADVANCE,lease['token'],'' if following is None else b.encode(following),
+                       count,inventory_rows))
+    if following is None:
+        return dict(source=lease['source'],outcome='ok',code='VERIFIED',observed=count,cooldown=None)
+    return dict(source=lease['source'],outcome='waiting',code='CONTINUE',observed=count)
+
 
 def recover_amazon(turn, day, routes):
     """One bounded Milan inventory read for unresolved identities. No new observations."""

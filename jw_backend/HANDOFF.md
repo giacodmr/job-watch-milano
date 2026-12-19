@@ -2,7 +2,51 @@
 
 Aggiornato il 19 dicembre 2026. Punto di ripresa [PR #66](https://github.com/giacodmr/job-watch-milano/pull/66), ramo `codex/jw-d1-backend-20261219`. Base esaminata `f275d41d0f474753e16e09247d303845bed58c20`. Primo commit del backend `92f056db061ff0e00f19eeb3460fc090ce4d06b1`. L'integrazione ATS è in `caa46a60740a44c2e9a54d8ad8d9cc8d2c68d4bc`, HEAD analizzato per l'archivio, con Validate Job Watch superato. Rileggere HEAD e CI della PR prima di modificare il codice. Consultare `AGENTS.md` e `jw_backend/README.md`. Le PR #58 e #59 sono distinte. Non integrarle implicitamente.
 
-## Fase 3A · Preparazione del confronto 19–20 dicembre 2026
+## Tre prove offline successive alla PR #66
+
+Base verificata `b412f1d208ca175d906c2afaf3c04bb98fb94f2d`, [CI di partenza](https://github.com/giacodmr/job-watch-milano/actions/runs/50504045524) superata. Ramo separato `codex/jw-offline-3b-20261219`. La versione fissata nella prova reale non cambia. I risultati qui sotto derivano solo da SQLite, archivio in memoria, risposte simulate e frammenti inventati.
+
+### 1. Recupero e riduzione delle chiamate
+
+Un test sospende tre fonti Workday durante la lettura delle descrizioni, con cinque testi mancanti. Prima della scadenza simulata nessuna fonte riparte. Dopo la scadenza le richieste riprendono agli offset 0, 240 e 320. Con inventari stabili i cinque testi vengono recuperati e si registrano cinque valutazioni simulate. Cambiando un totale si ottiene un esito parziale. Sono coperti anche cursore non valido, presa scaduta, perdita della risposta di prenotazione, ripetizione della conferma e distanziamento per host. Il beneficio della pausa di un secondo sui 429 reali resta da verificare. I filtri geografici restano locali perché la copertura di eventuali filtri lato portale non è dimostrata.
+
+### 2. Benchmark semantico
+
+[25 casi sintetici e istruzioni](FIT_BENCHMARK.md) per quattro mercati. Attese provvisorie di 9 selezioni, 11 scarti e 5 seconde letture. I test verificano il correttore con risposte costruite e alterazioni volute. Nessun risultato di qualità o quota di un modello reale.
+
+### 3. Confronto di capacità
+
+[Dettagli della simulazione e 20 aggiunte](LOAD_LAB.md). Ogni cella indica le chiamate simulate D1 + KV seguite dal numero di finestre tra parentesi. Per riprodurre la base, copiare il solo `jw_backend/load_lab.py` di questo ramo in una copia temporanea pulita del commit di partenza. Eseguire lo stesso modulo nelle due copie. Le chiamate di amministrazione e i tempi reali restano esclusi.
+
+| Fonti | Righe per Workday | Giorno | Base #66 | Proposta |
+|---:|---:|---|---:|---:|
+| 30 | 100 | Iniziale | 1.213 (3) | 1.076 (2) |
+| 30 | 100 | Invariato | 605 (2) | 468 (1) |
+| 30 | 100 | Con variazioni | 639 (2) | 502 (1) |
+| 30 | 500 | Iniziale | 1.960 (4) | 1.531 (3) |
+| 30 | 500 | Con variazioni | 1.374 (3) | 957 (2) |
+| 89 | 100 | Iniziale | 3.621 (7) | 3.154 (6) |
+| 89 | 100 | Invariato | 1.834 (4) | 1.362 (3) |
+| 89 | 100 | Con variazioni | 1.912 (4) | 1.427 (3) |
+| 89 | 500 | Iniziale | 7.332 (14) | 5.426 (10) |
+| 89 | 500 | Con variazioni | 5.603 (11) | 3.703 (7) |
+
+Nelle sei simulazioni di due giorni coincidono i conteggi di fonti complete, identità osservate, novità, modifiche, invariate, valutazioni, ricevute e operazioni KV. Le chiamate SQL scendono. Il caso iniziale più pesante per 89 aziende supera ancora le otto finestre del collaudo. La prova da 30 resta una proposta, subordinata ai risultati delle dieci e a un mandato distinto.
+
+### Comandi verificati nella copia isolata
+
+```sh
+/usr/bin/python3 -B tools/offline_unittest.py discover -s jw_backend -t . -q
+node --check jw_backend/scheduled.js
+node jw_backend/test_scale.js
+/usr/bin/python3 -B -m jw_backend.load_lab
+/usr/bin/python3 -B -m jw_backend.fit_benchmark packets
+git diff --check
+```
+
+148 test Python superati nella copia locale, inclusi i 134 preesistenti. La migrazione 0011 è stata provata in locale. Il comportamento remoto della nuova istruzione su D1, i limiti REST residui, le latenze reali, i privilegi del connettore e i consumi ChatGPT restano da verificare. Nessuna estensione o attivazione automatica.
+
+## Stato storico della Fase 3A · Preparazione del confronto 19–20 dicembre 2026
 
 Base `448227c26858be5e5de9a09fbceb5b9845a3bac3`, PR #66 in draft, CI verde. Il codice della prova aggiunge 0010, trasporto temporaneo su due giornate, monitoraggio e verifica di pulizia. Autorizzata una sola prova su Amazon, Mastercard, Visa, Nike, Qonto, Adyen, Wise, Scalapay, N26 e Roland Berger. Fino a otto finestre per giornata, più controllo finale e pulizia di riserva. Nessuna produzione o estensione automatica. Dettagli nel README.
 

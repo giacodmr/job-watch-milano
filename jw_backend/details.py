@@ -3,6 +3,8 @@ from datetime import datetime
 from html import unescape
 import json
 import re
+from threading import Lock
+from time import monotonic, sleep
 from urllib.parse import quote, unquote, urlsplit
 
 import requests
@@ -10,6 +12,25 @@ import requests
 import collector
 from enrich_semantic_jds import clean_html
 from . import backend as b, postings
+
+
+# Conservative spacing between application-level Workday dispatches. A single
+# scheduled process owns the collection; D1 still enforces 429 across restarts.
+_workday_next = {}
+_workday_lock = Lock()
+
+
+def pace_workday(host):
+    if not host.endswith('.myworkdayjobs.com'):
+        return
+    while True:
+        with _workday_lock:
+            now = monotonic()
+            delay = _workday_next.get(host, now) - now
+            if delay <= 0:
+                _workday_next[host] = now + 1.0
+                return
+        sleep(delay)
 
 
 class Throttled(Exception):
@@ -132,6 +153,8 @@ def details(run, routes, *, before=None):
         if pause:
             raise Throttled(pause[0]['until_at'])
         structured = route.adapter in postings.ADAPTERS
+        if route.adapter == 'collect_workday':
+            pace_workday(host)
         if before is not None:
             before()
         try:

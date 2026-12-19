@@ -134,7 +134,7 @@ class Cloud(unittest.TestCase):
         lease = c.take(run,DAY)
         self.db.execute('UPDATE jw_fetch SET expires=0')
         c.take(run,DAY)
-        self.assertRaises(sqlite3.IntegrityError,run,b.command(pages.ADVANCE,lease['token'],'{}',5))
+        self.assertRaises(sqlite3.IntegrityError,run,b.command(pages.ADVANCE,lease['token'],'{}',5,5))
         self.assertFalse(run(b.command(pages.READ,DAY,'Test')))
 
     def test_amazon_city_discovery_and_restart(self):

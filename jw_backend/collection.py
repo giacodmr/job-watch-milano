@@ -18,11 +18,15 @@ from .details import Throttled
 from .service import Paused, Unconfirmed
 
 START = 'INSERT INTO jw_collection(day,due,routes) VALUES(?,cast(? AS INTEGER),?)'
+# Cursor belongs to a different table, stable for the duration of this claim.
+# Recovery after a lost RETURNING response must return the same cursor.
+CLAIM_FIELDS = """day,source,route,token,attempts,expires,observed,
+ (SELECT p.cursor FROM jw_cursor p WHERE p.day=jw_fetch.day AND p.source=jw_fetch.source) AS page_cursor"""
 TAKE = """UPDATE jw_fetch SET token=?2, expires=unixepoch()+?3, attempts=attempts+1
 WHERE day=?1 AND source=(
   SELECT source FROM jw_due WHERE day=?1 ORDER BY priority LIMIT 1
-) RETURNING day,source,route,token,attempts,expires"""
-OWNED = """SELECT day,source,route,token,attempts,expires FROM jw_fetch
+) RETURNING """ + CLAIM_FIELDS
+OWNED = "SELECT " + CLAIM_FIELDS + """ FROM jw_fetch
 WHERE token=? AND expires>unixepoch()"""
 HEADS = """SELECT id,fp,state,
  EXISTS(SELECT 1 FROM jw_seen s WHERE s.day=?2 AND s.id=jw_item.id AND s.available=1) AS checked,
