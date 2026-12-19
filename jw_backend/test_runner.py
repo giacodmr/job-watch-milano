@@ -243,6 +243,43 @@ class Cloud(unittest.TestCase):
         self.assertEqual(state['source']['observed'],0)
         self.assertEqual(state['source']['code'],'HTTP_429')
 
+    def test_scheduled_run_reloads_first_batch_and_seals_once(self):
+        from . import scheduled
+        self.host.units = dict.fromkeys(self.host.units,scheduled.LIMIT)
+        routes={name:route(name,'Greenhouse',host='boards.greenhouse.io')
+                for name in ('One','Two','Three','Four')}
+        for r in routes.values():
+            r.mapping['jw_sample']=True
+        def fetch(mapping):
+            jobs=[c.collector.compact_job(mapping['company'],i,title='Business Analyst',
+                  location='Milan',canonical=f'https://example.invalid/{i}') for i in range(4)]
+            return dict(jobs=jobs,coverage='VERIFIED',inventory_count=4),True
+        def read(op,packet):
+            self.assertEqual(op,'read')
+            self.assertIsNone(packet['error'])
+            return [[80 if i else 35,'fit','strategy','cv','junior','unknown','career',
+                     'challenge','possible','learning'] for i,_ in enumerate(packet['items'])]
+        with patch.object(budget.Turn,'fetch',side_effect=fetch), \
+                patch.object(pages.details,'details',return_value=lambda k,j:'strategy '*100), \
+                patch.object(scheduled,'exchange',side_effect=read):
+            result=scheduled.run(self.host,DAY,routes)
+        self.assertEqual(result['receipts'],[5,5,5,1])
+        self.assertEqual(result['removed'],4)
+        self.assertEqual(len(result['preview']['new']),12)
+        self.assertEqual(self.db.execute('SELECT count(*) FROM jw_receipt').fetchone()[0],4)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM jw_day WHERE delivery='ready'").fetchone()[0],1)
+
+    def test_scheduled_reader_cannot_change_identity_or_send_sql(self):
+        from . import scheduled
+        row=[78,'why','strategy','fit','junior','unknown','career','scope','screening','growth']
+        for option in ({'sql':'UPDATE'},{'ref':3},{'decision':'keep'}):
+            self.assertRaises(ValueError,scheduled.envelope,'f'*32,[row+[option]])
+        self.assertRaises(ValueError,scheduled.envelope,'f'*32,[row]*6)
+        body='sample '*500+'minimum 3 years of experience'
+        view=scheduled.excerpts(dict(items=[dict(text=body)]))[0]['text']
+        self.assertIn('3 years',view)
+        self.assertNotIn(body,view)
+
     def test_prima_limits_location_probes(self):
         r = fixture(*CASES[1])[0]
         r.mapping['jw_sample']=True

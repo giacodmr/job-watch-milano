@@ -82,7 +82,7 @@ def _amazon(state, send):
     return jobs,following
 
 
-def _next(state, total, jobs):
+def _next(state, total, jobs, *, limit=20):
     # Some Workday tenants report zero after the first page.
     if state.get('offset') and total in (None,0) and 'norms' not in state:
         total = state['total']
@@ -92,8 +92,8 @@ def _next(state, total, jobs):
     seen = set(state.get('seen',[]))
     seen.update(sha256(j['source_id'].encode()).hexdigest()[:32] for j in jobs)
     if (type(total) is not int or total!=state.get('total',total) or total<offset
-            or len(jobs)>20 or (not jobs and offset<total) or len(seen)!=offset
-            or state.get('page',0)>=collector.MAX_PAGES or total>20*collector.MAX_PAGES):
+            or len(jobs)>limit or (not jobs and offset<total) or len(seen)!=offset
+            or state.get('page',0)>=collector.MAX_PAGES or total>min(10000,limit*collector.MAX_PAGES)):
         raise ValueError('unreconciled inventory')
     if offset<total:
         return dict(state,offset=offset,total=total,seen=sorted(seen),page=state.get('page',0)+1)
@@ -157,7 +157,7 @@ def _smart(mapping, state, send):
     if not re.fullmatch('[a-zA-Z0-9_-]+',tenant or ''):
         raise ValueError('invalid tenant')
     url = f'https://api.smartrecruiters.com/v1/companies/{tenant}/postings'
-    data = send(url,params=dict(limit=20,offset=state.get('offset',0),destination='PUBLIC'))
+    data = send(url,params=dict(limit=100,offset=state.get('offset',0),destination='PUBLIC'))
     jobs = []
     for row in data['content']:
         sid = str(row.get('id') or row.get('uuid') or '')
@@ -173,7 +173,7 @@ def _smart(mapping, state, send):
             canonical=canonical,apply_url=canonical))
     if not data['totalFound']:
         raise ValueError('unverified total')
-    return jobs,_next(state,data['totalFound'],jobs)
+    return jobs,_next(state,data["totalFound"],jobs,limit=100)
 
 
 def _qonto(send, docs):

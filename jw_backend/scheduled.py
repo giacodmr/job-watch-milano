@@ -1,0 +1,180 @@
+"""One operator-supervised, disposable connector pilot. Never run on production resources."""
+import json
+import re
+import sys
+import time
+
+from . import archive, backend as b, budget, collection, daily, pages, pilot, queries as q
+from . import runner, semantic, service
+
+SOURCES = ('Amazon','Roland Berger','Scalapay','Adyen','Qonto')
+LIMIT = budget.Units(reads=60000,writes=1500,gets=12,puts=4,deletes=20,
+                     storage=600000,growth=1000000,api=80,inventory=24,detail=5)
+FIELDS = ('score','reason','evidence','cv','seniority','salary','career','ambition','screening','growth')
+DEFAULTS = dict(years=None,years_quote=None,salary_ceiling=None,pay_quote=None,
+                ambiguous_pay=False,excluded=False)
+
+
+def exchange(op, data):
+    # Private host framing only. The supervisor must never print frames or accept SQL from a reader.
+    line = json.dumps([op,data],ensure_ascii=True,separators=(',',':'))
+    sys.stdout.write(line+'\n')
+    sys.stdout.flush()
+    reply = sys.stdin.readline(1_500_000)
+    if not reply.endswith('\n'):
+        raise service.Unconfirmed('interrupted transport')
+    return json.loads(reply)
+
+
+class Connector:
+    """No credentials. Only the ephemeral host owns the authenticated connection."""
+    def measured(self, request):
+        rows,meta = exchange('query',request)
+        return rows,meta
+
+    def __call__(self, request):
+        return self.measured(request)[0]
+
+    def get(self, key):
+        archive.validate(key)
+        return exchange('get',key).encode()
+
+    def put(self, key, value):
+        archive.validate(key)
+        if exchange('put',[key,value.decode()]) is not True:
+            raise service.Unconfirmed('unconfirmed write')
+
+    def delete(self, key):
+        archive.validate(key)
+        if exchange('delete',key) is not True:
+            raise service.Unconfirmed('unconfirmed delete')
+
+
+def envelope(batch, rows):
+    if not isinstance(rows,list) or not 1<=len(rows)<=5:
+        raise ValueError('invalid count')
+    answers = []
+    for i,values in enumerate(rows,1):
+        if not isinstance(values,list) or len(values) not in (10,11):
+            raise ValueError('expected ten fields plus optional flags')
+        extra = values[10] if len(values)==11 else {}
+        if not isinstance(extra,dict) or extra.keys()-DEFAULTS.keys():
+            raise ValueError('unsupported option')
+        item = dict(zip(FIELDS,values[:10],strict=True))
+        answers.append(dict(item,ref=i,**(DEFAULTS | extra)))
+    return b.encode(dict(schema=semantic.SCHEMA,batch=batch,answers=answers))
+
+
+def excerpts(packet):
+    """Only private excerpts reach the chat reader. Acceptance checks the full archived text."""
+    items = []
+    for item in packet['items']:
+        body = item['text']
+        # Retain requirements even in long adverts, omit boilerplate and never emit a complete JD.
+        stop = max(1,len(body)-max(60,len(body)//12))
+        parts = [body[:min(stop,2300)]]
+        last = len(parts[0])+1
+        for hit in re.finditer(r'qualifications|requirements|requisiti|experience|years|anni|salary|€|what you bring',
+                               body,re.I):
+            if hit.end()<=len(parts[0])-80:
+                continue
+            start = max(0,hit.start()-130)
+            if start<last:
+                continue
+            last = min(len(body),start+680)
+            parts.append(body[start:last])
+            if len(parts)>=5:
+                break
+        items.append(dict(item,text=' […] '.join(parts)))
+    return items
+
+
+def run(host, day, routes):
+    timings = []
+    turn = host.turn('tick')
+    current = turn(b.command('SELECT source,route FROM jw_fetch WHERE day=?',day))
+    if not current:
+        turn(collection.start(day,routes))
+    elif {r['source']:r['route'] for r in current}!={k:v.signature for k,v in routes.items()}:
+        raise service.Paused('manifest changed')
+    turn.finish()
+    for _ in range(25):
+        start = time.monotonic()
+        turn = host.turn('tick')
+        source = pages.collect(turn,day,routes)
+        used = turn.finish()
+        if not source:
+            break
+        timings.append(dict(source,seconds=round(time.monotonic()-start,2),detail=used.detail))
+    turn = host.turn('tick')
+    health = turn(b.command(q.HEALTH))
+    if health and health[0]['missing']:
+        pilot.retry_one(turn,turn.documents(routes),day)
+    count = turn(b.command('SELECT count(*) n FROM jw_item'))[0]['n']
+    turn.finish()
+    if not 10<=count<=20:
+        raise service.Paused('sample outside bounds')
+    receipts = []
+    for _ in range(12):
+        packet = host.reader('NEXT')
+        if packet is None:
+            break
+        if not receipts:
+            # Drop the packet reference and recover it from the live D1 lease and KV.
+            batch = packet['batch']
+            del packet
+            packet = host.reader('NEXT')
+            if not packet or packet['batch']!=batch:
+                raise service.Unconfirmed('resume mismatch')
+        error = None
+        for _ in range(3):
+            data = exchange('read',dict(batch=packet['batch'],items=excerpts(packet),error=error))
+            try:
+                raw = envelope(packet['batch'],data)
+                receipt = host.reader(raw)
+            except ValueError as exc:
+                error = str(exc)[:65]
+                continue
+            if not receipts and host.reader(raw)!=receipt:
+                raise service.Unconfirmed('replay mismatch')
+            receipts.append(receipt['confirmed'])
+            break
+        else:
+            raise service.Paused('invalid answers')
+    turn = host.turn('preview')
+    turn(b.command(q.SEAL,day))
+    status = host.status(turn,day)
+    first = daily.preview(turn,day=day)
+    if first!=daily.preview(turn,day=day):
+        raise service.Unconfirmed('inconsistent preview')
+    turn.finish()
+    removed = host.maintain()['removed']
+    return dict(status=status,count=count,receipts=receipts,timings=timings,
+                preview=first,removed=removed)
+
+
+def main():
+    config = exchange('init',None)
+    if config['trial']!='temporary-free' or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',config['day']):
+        raise service.Paused('invalid trial')
+    def measure():
+        # Dedicated pilot only. Daily headroom is checked by the supervisor. The API cap
+        # is a local allowance, not a reading of the unavailable account rate header.
+        stamp = int(time.time())-2
+        if not config['observed']-5<=stamp<=config['observed']+1800:
+            raise service.Paused('expired preflight')
+        return budget.Snapshot('workers_free',stamp,budget.Units(**config['outside']),
+                               config['db_bytes'],config['total_bytes'],config['kv_bytes'])
+    client = Connector()
+    host = runner.Runner(client,client,measure,
+                         dict.fromkeys(('tick','next','answer','preview','maintain'),LIMIT))
+    result = run(host,config['day'],runner.shortlist(companies=SOURCES))
+    exchange('done',result)
+
+
+if __name__=='__main__':
+    try:
+        main()
+    except Exception as exc:
+        exchange('stop',dict(kind=type(exc).__name__,reason=str(exc) if isinstance(
+            exc,(service.Paused,service.Unconfirmed)) else 'trial interrupted'))
