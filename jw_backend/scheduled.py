@@ -24,7 +24,12 @@ def exchange(op, data):
     reply = sys.stdin.readline(1_500_000)
     if not reply.endswith('\n'):
         raise service.Unconfirmed('interrupted transport')
-    return json.loads(reply)
+    try:
+        return json.loads(reply,object_pairs_hook=semantic._unique if op=='read' else None)
+    except RecursionError:
+        if op!='read':
+            raise
+        raise ValueError('invalid reader JSON') from None
 
 
 class Connector:
@@ -51,24 +56,94 @@ class Connector:
             raise service.Unconfirmed('unconfirmed delete')
 
 
+def _compact_answer(source, values):
+    if not isinstance(values,list) or len(values) not in (10,11):
+        raise ValueError('expected ten fields plus optional flags')
+    extra = values[10] if len(values)==11 else {}
+    if not isinstance(extra,dict) or extra.keys()-DEFAULTS.keys():
+        raise ValueError('unsupported option')
+    item = dict(zip(FIELDS,values[:10],strict=True))
+    number = item['evidence']
+    quotes = source['quotes']
+    if isinstance(number,str) and re.fullmatch('[1-9][0-9]*',number):
+        number = next((key for key in quotes if str(key)==number),None)
+    if type(number) is not int or number<=0 or number not in quotes:
+        raise ValueError('choose an existing integer quote number')
+    item['evidence'] = quotes[number]
+    return dict(item,ref=source['ref'],**(DEFAULTS | extra))
+
+
+def _encode_answers(batch, answers):
+    return b.encode(dict(schema=semantic.SCHEMA,batch=batch,answers=answers))
+
+
 def envelope(batch, rows, items):
     if not isinstance(rows,list) or not 1<=len(rows)<=5 or len(rows)!=len(items):
         raise ValueError('invalid count')
     answers = []
-    for i,values in enumerate(rows,1):
-        if not isinstance(values,list) or len(values) not in (10,11):
-            raise ValueError('expected ten fields plus optional flags')
-        extra = values[10] if len(values)==11 else {}
-        if not isinstance(extra,dict) or extra.keys()-DEFAULTS.keys():
-            raise ValueError('unsupported option')
-        item = dict(zip(FIELDS,values[:10],strict=True))
-        number = item['evidence']
-        source = items[i-1]
-        if (source['ref']!=i or type(number) is not int or number not in source['quotes']):
-            raise ValueError(f'row {i}: choose an existing integer quote number')
-        item['evidence'] = source['quotes'][number]
-        answers.append(dict(item,ref=i,**(DEFAULTS | extra)))
-    return b.encode(dict(schema=semantic.SCHEMA,batch=batch,answers=answers))
+    for i,(source,values) in enumerate(zip(items,rows,strict=True),1):
+        if type(source['ref']) is not int or source['ref']!=i:
+            raise ValueError('invalid reference')
+        answers.append(_compact_answer(source,values))
+    return _encode_answers(batch,answers)
+
+
+class CompactReader:
+    """Hold decoded rows only while the supervisor retries the same leased batch."""
+    def __init__(self):
+        self.batch = None
+        self.items = {}
+        self.answers = {}
+
+    def read(self, packet, attempt, present):
+        if attempt==0:
+            self.batch = None
+            self.answers = {}
+            items = excerpts(packet)
+            if not 1<=len(items)<=5 or any(type(item['ref']) is not int or item['ref']!=i
+                                            for i,item in enumerate(items,1)):
+                raise ValueError('invalid reference')
+            self.items = {item['ref']:item for item in items}
+            self.batch = packet['batch']
+        if self.batch!=packet['batch']:
+            raise ValueError('invalid repair batch')
+        pending = [item for ref,item in self.items.items() if ref not in self.answers]
+        if not pending:
+            # A server rejection after assembly does not identify a repairable row.
+            raise ValueError('reader reply rejected')
+        rows = present(dict(batch=self.batch,items=pending,
+                            error='INVALID_REPLY' if attempt else None))
+        if not isinstance(rows,list) or len(rows)!=len(pending):
+            raise ValueError('invalid count')
+        for source,values in zip(pending,rows,strict=True):
+            try:
+                answer = _compact_answer(source,values)
+                self._validate_fields(answer)
+            except ValueError:
+                continue
+            self.answers[source['ref']] = answer
+        if len(self.answers)!=len(self.items):
+            raise ValueError('invalid compact rows')
+        return _encode_answers(self.batch,[self.answers[ref] for ref in self.items])
+
+    @staticmethod
+    def _validate_fields(answer):
+        if type(answer['score']) is not int or not 0<=answer['score']<=100:
+            raise ValueError('invalid score')
+        b.checked(answer['reason'],500)
+        for field in FIELDS[2:]:
+            b.checked(answer[field],280)
+        for flag in ('ambiguous_pay','excluded'):
+            if type(answer[flag]) is not bool:
+                raise ValueError('invalid flag')
+        for value,quote in (('years','years_quote'),('salary_ceiling','pay_quote')):
+            if answer[value] is None and answer[quote] is None:
+                continue
+            if type(answer[value]) is not int or answer[value]<0:
+                raise ValueError('invalid numeric field')
+            b.checked(answer[quote],240)
+        if answer['ambiguous_pay'] and answer['salary_ceiling'] is not None:
+            raise ValueError('ambiguous ceiling')
 
 
 def excerpts(packet):
@@ -218,21 +293,32 @@ def scale(host, day, client, observed):
     routes = {k:replace(v,tier=f'{i:02d}') for i,(k,v) in enumerate(
         operations.routes_for(SCALE).items())}
     packets = 0
-    def read(packet,attempt):
-        nonlocal packets
-        packets += 1
-        items = excerpts(packet)
-        data = exchange('read',dict(batch=packet['batch'],items=items,
-                        error='INVALID_REPLY' if attempt else None))
-        return envelope(packet['batch'],data,items)
+    limited = False
+    reader = CompactReader()
 
     def room():
         return client.calls<540 and packets<12 and time.time()<observed+1200
+
+    def present(payload):
+        nonlocal packets,limited
+        # NEXT may cross the soft admission threshold while opening this lease.
+        # Finish its first presentation. A repair needs fresh headroom.
+        if (packets>=12 or time.time()>=observed+1200
+                or (payload['error'] and client.calls>=540)):
+            limited = True
+            raise ValueError('reader window exhausted')
+        packets += 1
+        return exchange('read',payload)
+
+    def read(packet,attempt):
+        return reader.read(packet,attempt,present)
 
     result = operations.supervise(host,routes,day=day,read=read,steps=96,window=room)
     if (result.get('sealed') and result['day']<day and room()
             and result['state'] in ('complete','partial') and not result.get('more_cleanup')):
         result = operations.supervise(host,routes,day=day,read=read,steps=96,window=room)
+    if limited and result['state']=='invalid_reply':
+        result.update(state='processing',reason='window_limit')
     result['reader_calls'] = packets
     result.pop('preview',None)  # Only the closing report projects the two selections.
     return result

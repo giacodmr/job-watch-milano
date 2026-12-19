@@ -11,6 +11,18 @@ from . import backend as b, collection as c, details
 READ = 'SELECT cursor,observed FROM jw_cursor WHERE day=? AND source=?'
 ADVANCE = """INSERT INTO jw_page_commit(token,cursor,observed,inventory_rows)
  VALUES(?,nullif(?,''),cast(? AS INTEGER),cast(? AS INTEGER))"""
+WORKDAY_RETRY_SAVE = """INSERT INTO jw_cursor(day,source,pages,cursor,observed)
+ SELECT f.day,f.source,0,json_set(?2,'$.detail_retry',json_array(j.revision,?4)),f.observed
+ FROM jw_fetch f JOIN jw_item j ON j.id=?3
+ WHERE f.token=?1 AND f.expires>unixepoch() AND f.code='HTTP_429'
+   AND j.revision IS NOT NULL AND (j.fp=?4 OR substr(j.fp,1,length(?4)+1)=?4||':')
+ ON CONFLICT(day,source) DO UPDATE SET cursor=excluded.cursor"""
+WORKDAY_RETRY_READ = """SELECT j.id,j.info FROM jw_item j JOIN jw_fetch f ON f.token=?1
+ WHERE j.revision=?2 AND (j.fp=?3 OR substr(j.fp,1,length(?3)+1)=?3||':')
+   AND f.expires>unixepoch()
+   AND j.info->>'$.company'=f.source
+   AND (j.state IN ('missing','unavailable') OR NOT EXISTS (
+     SELECT 1 FROM jw_seen s WHERE s.day=f.day AND s.id=j.id AND s.available=1))"""
 PAGED = {'collect_workday','collect_amazon'}
 
 
@@ -49,6 +61,24 @@ def _workday(mapping, offset, send):
             title=row['title'],location=row['locationsText'],employment_type=employment,
             published_at=row.get('postedOn'),updated_at=row.get('updatedOn'),canonical=url,apply_url=url))
     return data.get('total'), jobs
+
+
+def _workday_retry(turn, lease, docs, marker):
+    """Probe only the detail that blocked this page. Keep the result private to this turn."""
+    if not isinstance(marker,list) or len(marker)!=2 or not all(
+            isinstance(value,str) and value for value in marker):
+        raise ValueError('bad detail retry cursor')
+    rows = turn(b.command(WORKDAY_RETRY_READ,lease['token'],*marker))
+    if not rows:
+        return None
+    row = rows[0]
+    job = json.loads(row['info'])
+    job['fingerprint'] = marker[1]
+    try:
+        text = docs.load(row['id'],job)
+    except FileNotFoundError:
+        text = None
+    return row['id'],marker[1],text
 
 
 def _amazon_text(row, job, sid):
@@ -228,6 +258,8 @@ def collect(turn, day, routes, *, send=None):
     qonto = route.adapter=='collect_ashby' and lease['source']=='Qonto'
     inventory_rows = None
     feed = None
+    workday = route.adapter=='collect_workday'
+    retry_detail = None
     if route.adapter not in PAGED and not (prima or smart or greenhouse or qonto):
         if sample:
             raise ValueError('unsupported sample adapter')
@@ -275,7 +307,14 @@ def collect(turn, day, routes, *, send=None):
             jobs,following = result['jobs'],None
         elif prima:
             jobs,following = _prima(turn,route,lease),None
-        elif route.adapter=='collect_workday':
+        elif workday:
+            marker = state.pop('detail_retry',None)
+            # Re-read inventory first on the last attempt to preserve partial observation.
+            if marker is not None and lease['attempts']<3:
+                try:
+                    retry_detail = _workday_retry(turn,lease,docs,marker)
+                except details.Throttled as exc:
+                    return failure('HTTP_429',exc.deadline)
             total,jobs = _workday(route.mapping,state.get('offset',0),send)
             if (state.get('offset') and type(total) is int and total>0
                     and total!=state.get('total')):
@@ -324,8 +363,35 @@ def collect(turn, day, routes, *, send=None):
         return failure('INVALID_COUNT')
     if state.get('index',0)>0:
         inventory_rows = 0  # Re-reading a large feed is not additional coverage.
+    blocked = None
+    if workday:
+        load_detail = docs.load
+        detail_slots = 20 - int(retry_detail is not None)
+
+        def load(key,job):
+            nonlocal blocked,detail_slots
+            marker = (key,job['fingerprint'])
+            if retry_detail and retry_detail[:2]==marker:
+                if retry_detail[2] is None:
+                    raise FileNotFoundError('detail unavailable')
+                return retry_detail[2]
+            # A changed full page can invalidate the probe and need 20 new GETs.
+            # Leave any excess JD to the regular missing-document queue.
+            if detail_slots==0:
+                raise FileNotFoundError('deferred detail')
+            detail_slots -= 1
+            try:
+                return load_detail(key,job)
+            except details.Throttled:
+                blocked = marker
+                raise
+
+        docs.load = load
     bad,deadline = c.ingest(turn,lease,found,docs)
     if deadline:
+        if blocked and lease['attempts']==1:
+            # Keep the same inventory offset and coverage counters until revalidation.
+            turn(b.command(WORKDAY_RETRY_SAVE,lease['token'],b.encode(state),*blocked))
         return failure('HTTP_429',deadline)
     count = slots if sample and not prima else count+len(found)
     if errors or bad:

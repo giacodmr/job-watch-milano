@@ -2,6 +2,15 @@
 
 Base analizzata `f275d41d0f474753e16e09247d303845bed58c20`. Questo pacchetto Python è indipendente dai pilot, dalla web app e dal flusso di produzione. Non registra workflow, non avvia raccolte e non invia candidature. Python 3.11+ con dati IANA Europe/Rome e SQLite 3.38+ con funzioni JSON.
 
+## Quattro verifiche offline sulla PR #67
+
+Il ramo `codex/jw-offline-ad-20261219` parte da `5f07c61c64e15993e9fb95ca7322ff04b37c0c47` e conserva lo schema 0011. La prova su due giorni resta fissata alla PR #66. Questi sviluppi non comportano attivazioni, invii, cambi di calendario o modifiche ai dati della prova.
+
+- [A · Risposte e correzioni](READER_REPAIR.md) descrive il recupero delle sole righe malformate e la conferma del lotto completo.
+- [B · Ripresa Workday](WORKDAY.md) documenta il secondo tentativo dopo un 429 e i limiti dei filtri per città.
+- [C · Finestre e quote](WINDOW_PLAN.md) distingue un’apertura utile da un controllo dopo l’avvio. Esempio locale con `python3 -B -m jw_backend.window_plan --demo`.
+- [D · Daily privata](DAILY_FORMAT.md) descrive il formato Markdown. `python3 -B -m jw_backend.daily_format` stampa una selezione inventata.
+
 ## Sviluppo offline separato dalla Fase 3A
 
 Il ramo `codex/jw-offline-3b-20261219` parte da `b412f1d208ca175d906c2afaf3c04bb98fb94f2d` della PR #66. Il collaudo del 19–20 dicembre usa ancora quella versione e lo schema 0010. Le modifiche qui descritte sono solo per la valutazione offline. Non aggiornare il database del collaudo in corso.

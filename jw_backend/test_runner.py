@@ -275,7 +275,8 @@ class Cloud(unittest.TestCase):
         items=[dict(ref=1,quotes={1:'exact phrase'})]
         raw=scheduled.envelope('f'*32,[row],items)
         self.assertEqual(json.loads(raw)['answers'][0]['evidence'],'exact phrase')
-        for bad in (True,0,'1','incorrect phrase',2):
+        self.assertEqual(raw,scheduled.envelope('f'*32,[[78,'why','1']+row[3:]],items))
+        for bad in (True,0,'01','incorrect phrase',2):
             self.assertRaises(ValueError,scheduled.envelope,'f'*32,[[78,'why',bad]+row[3:]],items)
         for option in ({'sql':'UPDATE'},{'ref':3},{'decision':'keep'}):
             self.assertRaises(ValueError,scheduled.envelope,'f'*32,[row+[option]],items)

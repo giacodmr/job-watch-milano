@@ -2,6 +2,26 @@
 
 Aggiornato il 19 dicembre 2026. Punto di ripresa [PR #66](https://github.com/giacodmr/job-watch-milano/pull/66), ramo `codex/jw-d1-backend-20261219`. Base esaminata `f275d41d0f474753e16e09247d303845bed58c20`. Primo commit del backend `92f056db061ff0e00f19eeb3460fc090ce4d06b1`. L'integrazione ATS è in `caa46a60740a44c2e9a54d8ad8d9cc8d2c68d4bc`, HEAD analizzato per l'archivio, con Validate Job Watch superato. Rileggere HEAD e CI della PR prima di modificare il codice. Consultare `AGENTS.md` e `jw_backend/README.md`. Le PR #58 e #59 sono distinte. Non integrarle implicitamente.
 
+## Sviluppi A–D del 19 dicembre
+
+Base verificata [PR #67](https://github.com/giacodmr/job-watch-milano/pull/67) a `5f07c61c64e15993e9fb95ca7322ff04b37c0c47`, [CI di partenza](https://github.com/giacodmr/job-watch-milano/actions/runs/50508527716). Il ramo `codex/jw-offline-ad-20261219` dipende dal codice delle PR #66 e #67. Confrontare il suo commit con questa base per isolare le quattro modifiche. I risultati storici delle sezioni seguenti si riferiscono ai rispettivi rami.
+
+- Il lettore corregge solo la rappresentazione degli indici di citazione validi. I test coprono il recupero parziale, l’assenza di doppie conferme e la soglia di prosecuzione durante la presa di un lotto. I risultati individuali dei lettori restano privati.
+- Due 429 consecutivi sul medesimo dettaglio permettono di evitare una richiesta di inventario nel caso simulato. Il filtro geografico resta locale. Nessun dato permette di prevedere l’effetto sulle fonti reali.
+- La simulazione delle finestre propone tre aperture utili in dodici situazioni costruite. I casi sono indipendenti. Nessuna attivazione viene soppressa sul calendario attuale.
+- Il formato Daily distingue le opportunità attuali dalle revisioni cambiate e dalle attività ancora aperte. Non imposta lo stato di consegna.
+
+Per riprodurre le verifiche locali con i moduli della copia isolata, eseguire dalla radice del repository i seguenti comandi.
+
+```sh
+/usr/bin/python3 -B tools/offline_unittest.py discover -s jw_backend -t . -q
+node --check jw_backend/scheduled.js
+node jw_backend/test_scale.js
+/usr/bin/python3 -B -m jw_backend.load_lab
+```
+
+I sei scenari del laboratorio senza errori HTTP conservano i contatori della PR #67. Il caso da 89 fonti e 500 righe per inventario Workday richiede dieci finestre simulate per il primo giorno, oltre le otto previste dal collaudo. Nessun passaggio automatico a un perimetro più ampio.
+
 ## Tre prove offline successive alla PR #66
 
 Base verificata `b412f1d208ca175d906c2afaf3c04bb98fb94f2d`, [CI di partenza](https://github.com/giacodmr/job-watch-milano/actions/runs/50504045524) superata. Ramo separato `codex/jw-offline-3b-20261219`. La versione fissata nella prova reale non cambia. I risultati qui sotto derivano solo da SQLite, archivio in memoria, risposte simulate e frammenti inventati.
