@@ -4,7 +4,20 @@
 
 [Contratto Dashboard e Chat](DASHBOARD_V2_CONTRACT.md) · 40 test superati con dati sintetici. Le schermate restano isolate dal servizio.
 
-## Come vedere la dashboard
+## Anteprima privata del 19 dicembre 2026
+
+[Apri la demo](https://job-watch-v2-demo.giacomo-dimuro3.workers.dev/) · build V2 [eb6b609](https://github.com/giacodmr/job-watch-milano/commit/eb6b60954ceccb15f7f5927b983eddd11ef652da) · risorsa autonoma `job-watch-v2-demo`. Il mandato di pubblicazione riguarda solo questa anteprima sintetica. Sito storico, task, collector e dati del collaudo restano separati.
+
+La pagina di sblocco e il pacchetto cifrato sono pubblicamente raggiungibili. Il codice casuale dedicato consente a chi lo possiede di decifrare la demo nel browser. Nessun invio del codice al server o salvataggio della chiave da parte dell'applicazione. Ricaricando la pagina si torna alla richiesta del codice. Lo stato dimostrativo in localStorage rimane in chiaro nel profilo del browser. Evitare qualsiasi dato personale. Nessuna sincronizzazione tra dispositivi. Questa protezione è riservata alla demo. Per dati veri servono identità e autorizzazioni verificate lato servizio.
+
+### Riproducibilità
+
+- Eseguire `npm run dashboard:build` da apps/web con le dipendenze del lockfile. [pack.mjs](../tools/preview-v2/pack.mjs) espone `await pack()` per Node 24. Crea in memoria un nuovo codice casuale di 144 bit e due asset. Incorpora font e licenza, comprime con gzip e cifra con AES-GCM. Verifica decifratura, rifiuto di codice errato e rifiuto del pacchetto alterato. La sicurezza dipende dalla generazione casuale del codice. Mai usare password scelte a mano.
+- Per una futura pubblicazione autorizzata caricare solo `assets` (index.html e unlock.js). Tenere separato `code` e consegnarlo esclusivamente al destinatario. Non stampare o versionare il risultato completo. Una nuova chiave protegge solo la nuova versione. Le copie precedenti restano decifrabili con il vecchio codice.
+- Usare Workers Static Assets con solo file statici, senza modulo Worker, binding, route del sito storico o preview URL automatici. Impostare `assets.config._headers` con [headers.txt](../tools/preview-v2/headers.txt), `html_handling=auto-trailing-slash`, `not_found_handling=none` e `run_worker_first=false`. Il branch GitHub non pubblica automaticamente. [Documentazione Cloudflare sui costi degli asset](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/).
+- Verificato sull'indirizzo pubblicato in Chrome a 1512 × 771 e 390 × 844 simulati. Codice errato respinto, sblocco della Home, navigazione verso Opportunità e nuova richiesta del codice alla ricarica. Nessun test su iPhone fisico.
+
+## Come vedere la dashboard in locale
 
 Da un checkout del branch, con Node 24, esegui i comandi seguenti. La cartella di partenza è la radice del repository.
 
@@ -99,4 +112,4 @@ La base analizzata è [main 78c3983](https://github.com/giacodmr/job-watch-milan
 
 Il [contratto di integrazione jw.dashboard/1](DASHBOARD_V2_CONTRACT.md) ora copre riferimenti stabili, salvataggio, registrazione di un invio e recupero da entrambi i client simulati. La demo conserva lo stato locale. Il prossimo passo è verificare in isolamento il recupero dopo il riavvio del servizio. Poi si potranno collegare lettura e salvataggio al trasporto privato, dopo averne verificato autorizzazioni e atomicità.
 
-Durante la Fase 3 del 19–20 dicembre mantenere il lavoro isolato. Nessun accesso Cloudflare o intervento su task, collector, dati reali, workflow o PR del collaudo. Nessun deploy o merge. Budget aggiuntivo 0 €.
+Durante la Fase 3 del 19–20 dicembre mantenere il lavoro isolato. L’autorizzazione per la demo statica esclude il sito preesistente, task, collector, dati reali, workflow e PR del collaudo. Nessun merge. Budget aggiuntivo 0 €.
