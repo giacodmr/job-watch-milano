@@ -34,8 +34,8 @@
     "companies_total": 43,
     "collector_supported": 43,
     "VERIFIED": 7,
-    "PARTIAL": 34,
-    "FAILED": 2,
+    "PARTIAL": 33,
+    "FAILED": 3,
     "NOT_CHECKED": 0,
     "target_jobs_open": 73,
     "NEW": 4,
@@ -934,9 +934,9 @@
         }
       ],
       "record_errors": [],
-      "last_attempt_at": "2026-12-19T01:04:51Z",
+      "last_attempt_at": "2026-12-19T01:34:49Z",
       "last_verified_at": null,
-      "retry_after_at": "2026-12-19T01:18:46+00:00",
+      "retry_after_at": "2026-12-19T01:49:49+00:00",
       "collection_error": {
         "category": "SOURCE_ERROR",
         "scope": "source",
@@ -1536,9 +1536,9 @@
         }
       ],
       "record_errors": [],
-      "last_attempt_at": "2026-12-19T01:04:51Z",
+      "last_attempt_at": "2026-12-19T01:34:49Z",
       "last_verified_at": null,
-      "retry_after_at": "2026-12-19T01:18:46+00:00",
+      "retry_after_at": "2026-12-19T01:49:49+00:00",
       "collection_error": {
         "category": "SOURCE_ERROR",
         "scope": "source",
@@ -3533,12 +3533,12 @@
       "company": "GE Vernova",
       "mapping_level": "FULL",
       "ats_family": "Workday",
-      "coverage": "PARTIAL",
-      "collector": "workday_cxs_metadata",
-      "inventory_count": 160,
+      "coverage": "FAILED",
+      "collector": "collect_workday",
+      "inventory_count": null,
       "target_jobs_count": 0,
-      "source_url": "https://gevernova.wd5.myworkdayjobs.com/wday/cxs/gevernova/Vernova_ExternalSite/jobs",
-      "reason": "429 Client Error: Too Many Requests for url: https://gevernova.wd5.myworkdayjobs.com/wday/cxs/gevernova/Vernova_ExternalSite/jobs",
+      "source_url": "https://gevernova.wd5.myworkdayjobs.com/Vernova_ExternalSite",
+      "reason": "HTTPError: 429 Client Error: Too Many Requests for url: https://gevernova.wd5.myworkdayjobs.com/wday/cxs/gevernova/Vernova_ExternalSite/jobs; retained 0 validated observed jobs",
       "jobs": [
         {
           "source_id": "/job/Milan/Lead-TFA-Generator-Mechanical_R5056188-2",
@@ -3560,15 +3560,15 @@
         }
       ],
       "record_errors": [],
-      "last_attempt_at": "2026-12-19T01:04:51Z",
+      "last_attempt_at": "2026-12-19T01:34:49Z",
       "last_verified_at": null,
-      "retry_after_at": "2026-12-19T01:18:59+00:00",
+      "retry_after_at": "2026-12-19T01:49:49+00:00",
       "collection_error": {
         "category": "SOURCE_ERROR",
         "scope": "source",
         "stage": "collection",
-        "code": "SOURCE_PARTIAL",
-        "message": "429 Client Error: Too Many Requests for url: https://gevernova.wd5.myworkdayjobs.com/wday/cxs/gevernova/Vernova_ExternalSite/jobs",
+        "code": "SOURCE_FAILED",
+        "message": "HTTPError: 429 Client Error: Too Many Requests for url: https://gevernova.wd5.myworkdayjobs.com/wday/cxs/gevernova/Vernova_ExternalSite/jobs; retained 0 validated observed jobs",
         "batch": "JW3",
         "company": "GE Vernova"
       }
